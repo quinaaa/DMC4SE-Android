@@ -62,11 +62,26 @@ if [[ ! -f $out/libatrac9.a ]]; then
 fi
 # -no-pie: host objects handed to the guest live in the brk heap below 1 TiB (src/probe.c main).
 # -rdynamic: libgow3gpu resolves runtime_* against the executable.
+# -lz: runtime_pkgfs.c (the .pkg reader) inflates with zlib.
 echo "Build dmc-probe..."
+# dw8-android-ngs2: DW8XL's full NGS2 (C++, src/ngs2_dw8 from DW8XL PC Port; dw8_android_patch.py).
+ngs2_objs=()
+if compgen -G "src/ngs2_dw8/*.cpp" > /dev/null; then
+    mkdir -p "$out/ngs2_dw8"
+    for source in src/ngs2_dw8/*.cpp; do
+        object="$out/ngs2_dw8/$(basename "${source%.cpp}").o"
+        if [[ ! -f $object || $source -nt $object ]]; then
+            clang++ -std=c++20 -O2 -g -Ithird_party/LibAtrac9/C/src -c "$source" -o "$object" \
+                2> "$out/ngs2-build.log" || { grep -E 'error' "$out/ngs2-build.log" | head -30 >&2; exit 1; }
+        fi
+        ngs2_objs+=("$object")
+    done
+    ngs2_objs+=(-lstdc++)
+fi
 read -r -a cflags <<< "$(pkg-config --cflags libavcodec libavutil libswscale libswresample sdl3 vulkan)"
 read -r -a libs <<< "$(pkg-config --libs libavcodec libavutil libswscale libswresample sdl3 vulkan)"
 "$cc" -std=c11 -O2 -g -Wall -Wextra -pthread -I. -Isrc -I"$vkh/include" "${cflags[@]}" \
-    src/probe.c src/runtime*.c src/vulkan_smoke.c "$out/libatrac9.a" -lm \
+    src/probe.c src/runtime*.c src/vulkan_smoke.c "${ngs2_objs[@]}" "$out/libatrac9.a" -lm -lz \
     -L"$gpu_dir" -lgow3gpu -Wl,-rpath,'$ORIGIN/gpu-clang' -rdynamic -no-pie "${libs[@]}" \
     -o "$out/dmc-probe" 2> "$out/probe-build.log" || { grep -E 'error' "$out/probe-build.log" | head -30 >&2; exit 1; }
 echo "Selesai: $repo/$out/dmc-probe"

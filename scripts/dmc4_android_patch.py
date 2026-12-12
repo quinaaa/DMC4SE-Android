@@ -40,6 +40,55 @@ wa_android_patch.py:
      v27 swaps red and blue there (blue/orange picture, UI included). The view now keeps the
      image's own channel order and swaps red and blue in its component mapping: the same result,
      without the reinterpretation. GOW3_PRESENT_SWIZZLE=0 goes back to the old view.
+ 38. vk_scheduler.cpp (marker `dmc4-android-lightbarrier`): GOW3_PASS_BARRIER=2, a lighter pass barrier (shader and copy
+     reads wait for the attachment writes, not the next pass's attachment work), to test against the full one (1).
+ 37. probe.c + run-bionic.sh (marker `dmc4-android-cheats`): cheats (Infinite Health, 1 Hit Kill, Red Orbs, Proud Souls,
+     Devil Trigger, Royal Guard) installed at every start, all off; gow3data/cheats.state switches them live.
+ 36. avplayer_source.cpp (marker `dmc4-android-movieclock`): the movie clock is set for every movie frame, so the
+     sprite fix also runs at 480p/360p, where the frames stay 1920x1080.
+ 35. run-bionic.sh (marker `dmc4-android-moviefix2`): at 480p/360p the sprite keeps its 1920/W coordinate factor.
+ 34. run-bionic.sh (marker `dmc4-android-moviefix`): with the 480p/360p patches' moviefix (dmc4_launcher.py) the intro
+     movie's target keeps 1920x1080 below 540p: the frames stay 1920x1080, the sprite coordinates unchanged.
+ 33. vk_rasterizer.cpp (marker `dmc4-android-uvmul`): the movie sprite samples the whole 960x540 movie target but
+     shows its top-left W/1920: its 16-bit texture coordinates (byte 16 of 32-byte vertices) are multiplied by
+     1920/W while movie frames are scaled (DMC4_MOVIE_SPRITE_UVMUL overrides).
+ 32. texture_cache.cpp (marker `dmc4-android-imagewatch`): GOW3_IMAGE_WATCH=<hex address>[,...] logs the image lookups
+     around those addresses (the intro's movie sprite at 540p samples a texture next to the movie's target).
+ 31. vk_rasterizer.cpp (marker `dmc4-android-spriteuv`): scaling the movie sprite (30) only shrank the cut picture:
+     the sprite fills the screen, but its texture coordinates run to W/1920 of the movie target. The sprite
+     keeps its size; while movie frames are scaled its coordinates of about W/1920 (H/1080) become 1.
+ 30. vk_rasterizer.cpp (marker `dmc4-android-moviesprite`): the intro's movie is converted whole into its own
+     target, then drawn onto the screen by a 2D sprite (ps 5af574d8) sized for 1920x1080, so at 720p/540p only
+     its top-left part showed. While movie frames are scaled, that sprite is scaled by W/1920, H/1080 into the
+     back buffer (DMC4_MOVIE_SPRITE=0: off). The movieuv2/movielit experiments are off (DMC4_MOVIE_UV=1: on).
+ 29. runtime_ngs2.c (marker `dmc4-android-pcmgain`): the movies' sound is in the Ngs2 mix (port 0), as PCM
+     sampler voices: DMC4_PCM_GAIN (default 4) for them; port 1's gain back to 2 (that port stays silent).
+ 28. translate.cpp (marker `dmc4-android-movielit`) + run-bionic.sh (`dmc4-android-cacheres`): the movie draws
+     have neither coordinates nor constants, so the pixel shader's literals for 1920x1080 (1/1920, 1/1080,
+     ...) are set for the back buffer in DMC4_MOVIE_PS (logged); DMC4's shader cache is cleared when the
+     resolution changes. runtime_audio.c (marker `dmc4-android-levels`): GOW3_AUDIO_LEVELS=1 logs each
+     port's peak and volumes every 5 s (the quiet movies).
+ 27. vk_rasterizer.cpp (marker `dmc4-android-movieuv2`) + run-bionic.sh (`dmc4-android-moviegain2`): the movie
+     quad has no coordinates in its vertices, so the movie draws' constants made for a 1920x1080 screen
+     are set for the WxH frame (and logged); the movies' sound (port 1) at gain 4 (was 2, very quiet).
+ 26. avplayer_source.cpp + vk_rasterizer.cpp (marker `dmc4-android-movieuv`): at 720p/540p the cutscene movies
+     showed only their top-left part (the intro: "CAPCOM PRESENTS" cut): the movie quad's texture
+     coordinates run to W/1920 (the game maps a 1920x1080 movie 1:1), the frames are WxH. While movie
+     frames are being scaled, those coordinates of the movie draws (DMC4_MOVIE_PS, default c53a4610;
+     * = any) become 1. DMC4_MOVIE_UV=0 in dmc4.env turns it off.
+ 25. run-bionic.sh (marker `dmc4-android-barrier`): a memory barrier after every render pass on every GPU
+     (GOW3_PASS_BARRIER=1, before only on Mali): the black flashes in gameplay and cutscenes went away
+     (Adreno/Turnip, 2026-12-11). GOW3_PASS_BARRIER=0 in dmc4.env turns it off.
+ 24. run-bionic.sh (marker `dmc4-android-easy`): shaders compiled before their draws, 2560 MiB on 7-10 GB phones
+     (the black flashes; DMC4_ASYNC=1 / GOW3_GC_BUDGET_MB in dmc4.env override).
+ 23. vk_rasterizer.cpp + run-bionic.sh (marker `dmc4-android-shadowfill`): Shadows OFF leaves out every caster and
+     fills the shadow map with a far value once a frame: nothing shadowed, no leftovers, not darker.
+ 22. run-bionic.sh (marker `dmc4-android-shadows`): Shadows OFF (dmc.ini dmc_shadows=0) skips the shadow-map casters.
+ 21. run-bionic.sh (marker `dmc4-android-blitoff`): Basara's copy fix (BSR_BLIT_VS) off for DMC4; gckeep off by default.
+ 20. texture_cache.cpp + run-bionic.sh (marker `dmc4-android-gckeep`): GPU-drawn images that cannot be written
+     back are not evicted (they came back black: the black flashes).
+ 19. run-bionic.sh (marker `dmc4-android-mem2`): the texture budget by RAM as Basara (4096 / 2048 / 1024 MiB).
+ 18. run-bionic.sh (marker `dmc4-android-recomp`): a personal APK's recomp module (files/quina_b4s), B4S's bridge.
  17. avplayer_source.cpp (marker `dmc4-android-moviefit`) and runtime_audio.c (marker
      `dmc4-android-portgain`): DMC4SE draws its cutscene movies 1:1 in pixels, so at 720p/540p only
      the top-left part of a 1920x1080 movie showed; AvPlayer frames are scaled to DMC4_FIT_SIZE.
@@ -68,6 +117,7 @@ wa_android_patch.py:
 Not needed for DMC4SE: SSE4a, fibers (none in its eboot). Audio: the game mixes with Ngs2, which the
 runtime keeps silent (DmC used Wwise), so the first runs have no sound.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -1569,6 +1619,1120 @@ GPU_EDITS = [
 ]
 
 
+# dmc4-android-recomp: a personal APK (dmc4_android_apk.sh without DMC4_VERSION) carries the recomp module made from
+# your own eboot (dmc4_make_recomp.sh, B4S-Android's lifter); QuinaRecomp installs it at files/quina_b4s/bsr_recomp.so
+# and the game's code runs from it (B4S-Android's bridge, bsr_recomp_patch.py). DMC4_RECOMP=0 in dmc4.env: FEX only.
+DMC4_RECOMP_OLD = r'''        echo "DMC4SE: dmc4.env: $(tr '\n' ' ' < "$data_root/dmc4.env")"
+    fi
+'''
+DMC4_RECOMP_NEW = DMC4_RECOMP_OLD + r'''    dmc4_mod=${DMC4_RECOMP:-$files/quina_b4s/bsr_recomp.so} # dmc4-android-recomp
+    if [ "$dmc4_mod" != 0 ] && [ -f "$dmc4_mod" ]; then
+        export B4S_RECOMP=$dmc4_mod B4S_PRIVATE_DIR=$files B4S_RECOMP_BOOT=$base/data/boot-linked.bin
+        echo "DMC4SE: recompiled code from $dmc4_mod"
+    fi
+'''
+
+# dmc4-android-mem2: the texture budget by RAM, as Sengoku Basara (bsr-android-mem2): 4096 MiB above 10 GB of RAM,
+# 2048 MiB above 7 GB, 1024 MiB below. At a fixed 2048 MiB the 12 GB Pad ran at the limit in gameplay: images used a
+# frame or two before were evicted and uploaded again (stutter), GPU-made ones came back black (the black flashes).
+DMC4_MEM2_OLD = r'''if [ "${GOW3_GAME_TITLE:-}" = CUSA01708 ]; then
+    export GOW3_GC_BUDGET_MB=${GOW3_GC_BUDGET_MB:-2048}
+    echo "DMC4SE: texture budget ${GOW3_GC_BUDGET_MB} MiB"
+fi
+'''
+DMC4_MEM2_NEW = r'''if [ "${GOW3_GAME_TITLE:-}" = CUSA01708 ]; then # dmc4-android-mem2: by RAM, as Basara
+    dmc4_ram_kb=0
+    while read -r dmc4_key dmc4_value dmc4_unit; do
+        [ "$dmc4_key" = "MemTotal:" ] && dmc4_ram_kb=$dmc4_value && break
+    done < /proc/meminfo
+    if [ -z "${GOW3_GC_BUDGET_MB:-}" ]; then
+        if [ "${dmc4_ram_kb:-0}" -gt 10485760 ]; then GOW3_GC_BUDGET_MB=4096
+        elif [ "${dmc4_ram_kb:-0}" -gt 7340032 ]; then GOW3_GC_BUDGET_MB=2048
+        else GOW3_GC_BUDGET_MB=1024; fi
+    fi
+    export GOW3_GC_BUDGET_MB
+    echo "DMC4SE: $((dmc4_ram_kb / 1024)) MiB RAM, texture budget ${GOW3_GC_BUDGET_MB} MiB"
+fi
+'''
+
+# dmc4-android-gckeep: under memory pressure the texture collector also evicted images the GPU had drawn into but
+# could not write back (GPU-modified and dirty): the next use rebuilt them from guest memory, so the scene, or the
+# copy an effect reads, came out black for a frame or more, and some came back as garbage blocks (DMC4SE on an
+# 8 GB phone, 2048 MiB budget). With GOW3_GC_KEEP_GPU=1 (DMC4's run-bionic block) such images stay.
+GCKEEP_FILE = 'gpu/shadps4/video_core/texture_cache/texture_cache.cpp'
+GCKEEP_OLD = '''        const bool download = image.SafeToDownload();
+        const bool tiled = image.info.IsTiled();
+'''
+GCKEEP_NEW = '''        const bool download = image.SafeToDownload();
+        const bool tiled = image.info.IsTiled();
+        // dmc4-android-gckeep: an image the GPU drew into that cannot be written back is not evicted
+        // (rebuilt from guest memory it came back black). GOW3_GC_KEEP_GPU=1 turns this on.
+        static const bool keep_gpu = [] {
+            const char* env = std::getenv("GOW3_GC_KEEP_GPU");
+            return env && env[0] == '1';
+        }();
+        if (keep_gpu && True(image.flags & ImageFlagBits::GpuModified) && !download) {
+            ++num_deletions;
+            return false;
+        }
+'''
+GCKEEP_RB_OLD = r'''    echo "DMC4SE: $((dmc4_ram_kb / 1024)) MiB RAM, texture budget ${GOW3_GC_BUDGET_MB} MiB"
+'''
+GCKEEP_RB_NEW = r'''    export GOW3_GC_KEEP_GPU=${GOW3_GC_KEEP_GPU:-0} # dmc4-android-gckeep: GPU-drawn images stay (1; off: worse)
+    echo "DMC4SE: $((dmc4_ram_kb / 1024)) MiB RAM, texture budget ${GOW3_GC_BUDGET_MB} MiB, keep GPU images $GOW3_GC_KEEP_GPU"
+'''
+
+# dmc4-android-blitoff: Basara's full-screen copy fix (BsrBlitFix, BSR_BLIT_VS) turns on for any game below 1280
+# wide (DMC4_FIT_SIZE), DMC4 at 540p included ("Basara: 4 full-screen copy shaders ..." in its log): off for DMC4.
+# And GOW3_GC_KEEP_GPU=1 made DMC4 worse (most frames garbage on the 8 GB Pad): off by default.
+BLITOFF_RE = re.compile(r'    export GOW3_GC_KEEP_GPU=\$\{GOW3_GC_KEEP_GPU:-[01]\} # dmc4-android-gckeep[^\n]*\n')
+BLITOFF_NEW = ('    export GOW3_GC_KEEP_GPU=${GOW3_GC_KEEP_GPU:-0} # dmc4-android-gckeep: GPU-drawn images stay (1; off: worse)\n'
+               '    [ -n "${BSR_BLIT_VS+x}" ] || export BSR_BLIT_VS= # dmc4-android-blitoff: Basara\'s copy fix off\n')
+
+# dmc4-android-shadows: launcher patch page > Shadows OFF (dmc.ini dmc_shadows=0, as Basara). DMC4SE's cascaded shadow map
+# is one 2048x6144 colour target (R32Sfloat, three 2048x2048 cascades) with a depth buffer; its caster draws use the
+# pixel shaders 3e8e75d8 and 7b7e165a (GPU profile on the Pad, 2026-12-11), which nothing else uses. They are left
+# out (GOW3_SKIP_SHADERS): the map keeps its clear value and nothing is shadowed.
+SHADOWS_OLD = '''    [ -n "${BSR_BLIT_VS+x}" ] || export BSR_BLIT_VS= # dmc4-android-blitoff: Basara's copy fix off
+'''
+SHADOWS_NEW = SHADOWS_OLD + r'''    dmc4_shadows=$(sed -n 's/^dmc_shadows=//p' "${GOW3_CONFIG:-/nonexistent}" 2>/dev/null | tail -n 1) # dmc4-android-shadows
+    if [ "$dmc4_shadows" = 0 ]; then
+        export GOW3_SKIP_SHADERS=${GOW3_SKIP_SHADERS:+$GOW3_SKIP_SHADERS,}3e8e75d8,7b7e165a,68562cc4,5764a1e2 # dmc4-android-shadows2
+    fi
+    echo "DMC4SE: shadows ${dmc4_shadows:-1} (0 = off), GOW3_SKIP_SHADERS=${GOW3_SKIP_SHADERS:-none}"
+'''
+
+# dmc4-android-shadows2: the scenery's shadows are drawn into the same maps once, while an area loads (pixel shaders
+# 68562cc4 and 5764a1e2; profile from the start, 2026-12-11): with only the per-frame casters left out the buildings
+# kept their shadows over a half-empty map (white patches).
+SHADOWS2_OLD = '}3e8e75d8,7b7e165a\n'
+SHADOWS2_NEW = '}3e8e75d8,7b7e165a,68562cc4,5764a1e2 # dmc4-android-shadows2\n'
+
+# dmc4-android-shadows3: leaving out the scenery casters (68562cc4, 5764a1e2: drawn once at load into the shadow cache)
+# and 7b7e165a (vs 181b9f2e as the scenery: the cache copied into the map each frame) left a never-written cache, read
+# as "all in shadow": the whole picture darker (and the half-filled map earlier: white patches). OFF now leaves out
+# only the characters' casters (3e8e75d8, vs 15bcc5c9: most of the shadow work); the scenery keeps its shadows.
+SHADOWS3_RE = re.compile(r'\}3e8e75d8,7b7e165a(,68562cc4,5764a1e2 # dmc4-android-shadows2)?\n')
+SHADOWS3_NEW = '}3e8e75d8 # dmc4-android-shadows3: characters only\n'
+
+# dmc4-android-shadowfill: Shadows OFF without artifacts. DMC4SE keeps characters and scenery in one shadow map (2048x6144
+# R32Sfloat, three cascades; the scenery drawn once into a cache at load and copied into the map every frame). Leaving
+# out only some casters left old shadows in the map (white and dark patches); leaving out all of them left the map at
+# zero, read as "all in shadow" (the whole picture darker). Now every caster and the cache copy is left out and the
+# first left-out draw of a frame fills the map's colour target with GOW3_SKIP_FILL_VALUE (default 1e30: farther than
+# anything, so nothing is in shadow). GOW3_SKIP_FILL_SHADERS lists the shaders whose skipped draws fill their target.
+FILL_FILE = 'gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp'
+FILL_OLD = '''            scheduler.BeginRenderingForDraw(state);
+            DebugState.IncDrawCall();
+            ResetBindings(false);
+            scheduler.KickRecording();
+            return;
+        }
+    }
+
+    if (!inputs_resolved) {
+'''
+FILL_NEW = '''            scheduler.BeginRenderingForDraw(state);
+            {   // dmc4-android-shadowfill: GOW3_SKIP_FILL_SHADERS: the target of such a skipped draw is filled
+                // with GOW3_SKIP_FILL_VALUE once a frame (Shadows OFF: an empty shadow map, nothing shadowed).
+                static const std::vector<u64> fill_list = [] {
+                    std::vector<u64> list;
+                    const char* v = std::getenv("GOW3_SKIP_FILL_SHADERS");
+                    for (std::string rest = v ? v : ""; !rest.empty();) {
+                        const size_t comma = rest.find(',');
+                        const std::string item = rest.substr(0, comma);
+                        rest = comma == std::string::npos ? std::string{} : rest.substr(comma + 1);
+                        if (!item.empty()) list.push_back(std::strtoull(item.c_str(), nullptr, 16));
+                    }
+                    return list;
+                }();
+                static const float fill_value = [] {
+                    const char* v = std::getenv("GOW3_SKIP_FILL_VALUE");
+                    return v ? std::strtof(v, nullptr) : 1.0e30f;
+                }();
+                bool fill = false;
+                for (const u64 h : fill_list) {
+                    fill |= h == vs_hash || (ps_hash && h == ps_hash);
+                }
+                if (fill && state.num_color_attachments > 0 && state.color_attachments[0].image_view) {
+                    static std::mutex fill_mutex;
+                    static std::vector<std::pair<VkImageView, u64>> filled;
+                    static bool fill_logged = false;
+                    const u64 frame = Gow3Stats::gpu_frames.load(std::memory_order_relaxed);
+                    const VkImageView key = static_cast<VkImageView>(state.color_attachments[0].image_view);
+                    bool clear = true;
+                    {
+                        std::scoped_lock lock{fill_mutex};
+                        auto it = std::find_if(filled.begin(), filled.end(),
+                                               [&](const auto& e) { return e.first == key; });
+                        if (it == filled.end()) {
+                            if (filled.size() >= 64) filled.erase(filled.begin());
+                            filled.emplace_back(key, frame);
+                        } else if (it->second == frame) {
+                            clear = false;
+                        } else {
+                            it->second = frame;
+                        }
+                        if (clear && !fill_logged) {
+                            fill_logged = true;
+                            std::printf("Skip shaders: %ux%u target filled with %g once a frame (GOW3_SKIP_FILL_SHADERS)\\n",
+                                        unsigned(state.width), unsigned(state.height), double(fill_value));
+                        }
+                    }
+                    if (clear) {
+                        const vk::ClearAttachment attachment{
+                            vk::ImageAspectFlagBits::eColor, 0,
+                            vk::ClearValue{vk::ClearColorValue{std::array<float, 4>{fill_value, fill_value, fill_value, fill_value}}}};
+                        const vk::ClearRect rect{vk::Rect2D{{0, 0}, {u32(state.width), u32(state.height)}}, 0, 1};
+                        scheduler.CommandBuffer().clearAttachments(attachment, rect);
+                    }
+                }
+            }
+            DebugState.IncDrawCall();
+            ResetBindings(false);
+            scheduler.KickRecording();
+            return;
+        }
+    }
+
+    if (!inputs_resolved) {
+'''
+# run-bionic: OFF leaves out every caster and the cache copy again, and fills the map (shadows3 had characters only).
+FILLRB_RE = re.compile(r'\}3e8e75d8 # dmc4-android-shadows3: characters only\n')
+FILLRB_NEW = ('}3e8e75d8,7b7e165a,68562cc4,5764a1e2 # dmc4-android-shadowfill: all casters, the map filled\n'
+              '        export GOW3_SKIP_FILL_SHADERS=${GOW3_SKIP_FILL_SHADERS:-3e8e75d8,7b7e165a,68562cc4,5764a1e2}\n')
+
+# dmc4-android-easy: the two fixes for the black flashes as defaults, from the phone tests of 2026-12-11 (8 GB Pad):
+#   - shaders compiled before their draws (GOW3_ASYNC_SHADERS=0): with async compiles a new effect or a cutscene
+#     object drew its depth but not yet its colour (black silhouettes for a few frames, Devil Trigger);
+#     DMC4_ASYNC=1 in dmc4.env goes back to async (launch_env's value is not used for DMC4);
+#   - 2560 MiB of textures on 7-10 GB phones (was 2048): at 2048 the lighting textures were evicted in
+#     cutscenes (one frame with the scene black but the unlit objects drawn).
+EASY_OLD = r'''        elif [ "${dmc4_ram_kb:-0}" -gt 7340032 ]; then GOW3_GC_BUDGET_MB=2048
+'''
+EASY_NEW = r'''        elif [ "${dmc4_ram_kb:-0}" -gt 7340032 ]; then GOW3_GC_BUDGET_MB=2560 # dmc4-android-easy (was 2048)
+'''
+EASY2_OLD = r'''    [ -n "${BSR_BLIT_VS+x}" ] || export BSR_BLIT_VS= # dmc4-android-blitoff: Basara's copy fix off
+'''
+EASY2_NEW = r'''    export GOW3_ASYNC_SHADERS=${DMC4_ASYNC:-0} # dmc4-android-easy: shaders before their draws (async: black flashes)
+''' + EASY2_OLD
+
+# dmc4-android-barrier: the black flashes (a frame with the scene black but the unlit objects drawn, in
+# gameplay and cutscenes) went away with GOW3_PASS_BARRIER=1 on the Pad (Adreno, Turnip v27, 2026-12-11):
+# a pass read the previous pass's targets before they were written. Before only on Mali.
+BARRIER_OLD = ('    echo "DMC4SE: record thread $GOW3_VK_RECORD_THREAD, draw pipe $GOW3_DRAW_PIPE, Ngs2 $GOW3_NGS2, '
+               'toggles $(cat "$data_root/gow3.toggles")"\n')
+BARRIER_NEW = ('    export GOW3_PASS_BARRIER=${GOW3_PASS_BARRIER:-1} # dmc4-android-barrier: every GPU (the black flashes)\n'
+               + BARRIER_OLD)
+
+# dmc4-android-movieuv: the movie quad samples its frame with coordinates up to W/1920 (H/1080): the game maps
+# a 1920x1080 movie 1:1 onto the back buffer. The frames are scaled to WxH (dmc4-android-moviefit), so
+# only the top-left W/1920 of the picture showed, enlarged. While movie frames are being scaled
+# (g_dmc4_movie_ms, set by AvPlayer), coordinates of about W/1920 in the movie draws become 1.
+MOVIEUV_AV_OLD = 'namespace Libraries::AvPlayer {\n\n// dmc4-android-moviefit'
+MOVIEUV_AV_NEW = ('#include <atomic>\n#include <chrono>\n'
+                  '// dmc4-android-movieuv: when a movie frame was last scaled (steady clock, ms), read by the rasterizer.\n'
+                  'std::atomic<long long> g_dmc4_movie_ms{0};\n\n' + MOVIEUV_AV_OLD)
+MOVIEUV_AV2_OLD = '    const bool movie_scaled = movie_size.first != u32(frame.width);\n'
+MOVIEUV_AV2_NEW = (MOVIEUV_AV2_OLD +
+                   '    if (movie_scaled) { // dmc4-android-movieuv\n'
+                   '        g_dmc4_movie_ms.store(std::chrono::duration_cast<std::chrono::milliseconds>(\n'
+                   '                                  std::chrono::steady_clock::now().time_since_epoch()).count(),\n'
+                   '                              std::memory_order_relaxed);\n'
+                   '    }\n')
+MOVIEUV_RAST_OLD = '// bsr-android-skipdraw: BSR_SKIP_DRAW_PS=hash[,hash] leaves out the draws with those pixel\n'
+MOVIEUV_RAST_NEW = r"""} // namespace Vulkan (dmc4-android-movieuv)
+#include <atomic>
+#include <chrono>
+extern std::atomic<long long> g_dmc4_movie_ms __attribute__((weak));
+namespace Vulkan {
+// dmc4-android-movieuv: DMC4SE's movie quad (DMC4_MOVIE_PS, default c53a4610; * = every pixel shader)
+// samples coordinates up to W/1920 of its frame; the frames are scaled to the back buffer, so those
+// coordinates become 1 while movie frames are scaled (the last one under 1 s ago). DMC4_MOVIE_UV=0: off.
+static void Dmc4MovieUvFix(const GraphicsPipeline* pipeline, const AmdGpu::Regs& regs) {
+    struct List { std::array<u64, 8> ps{}; u32 count = 0; bool any = false; };
+    static const List list = [] {
+        List l{};
+        const auto& fit = Dmc4FitSize();
+        const char* off = std::getenv("DMC4_MOVIE_UV");
+        if (!fit.first || fit.first >= 1920 || (off && off[0] == '0')) return l;
+        if (&g_dmc4_movie_ms == nullptr) {
+            std::printf("DMC4SE: movie coordinates fix unavailable (no AvPlayer link)\n");
+            return l;
+        }
+        const char* env = std::getenv("DMC4_MOVIE_PS");
+        if (!env) env = "c53a4610";
+        if (env[0] == '*') l.any = true;
+        for (const char* p = env; !l.any && *p && l.count < l.ps.size();) {
+            char* end = nullptr;
+            const unsigned long long v = std::strtoull(p, &end, 16);
+            if (end == p) break;
+            l.ps[l.count++] = v;
+            p = *end == ',' ? end + 1 : end;
+        }
+        std::printf("DMC4SE: movie draws (ps %s) sample their whole frame at %ux%u (DMC4_MOVIE_PS, DMC4_MOVIE_UV)\n",
+                    env, fit.first, fit.second);
+        return l;
+    }();
+    if (!list.count && !list.any) return;
+    const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (now - g_dmc4_movie_ms.load(std::memory_order_relaxed) > 1000) return;
+    const u64 ps_hash = pipeline->GetStage(Shader::SwStage::Fragment).pgm_hash;
+    bool listed = list.any;
+    for (u32 k = 0; k < list.count && !listed; ++k) listed = list.ps[k] == ps_hash;
+    if (!listed) return;
+    const auto& vs_info = pipeline->GetStage(Shader::SwStage::Vertex);
+    const auto& fetch = pipeline->GetFetchShader();
+    static u32 seen = 0, fixed = 0;
+    if (!fetch) {
+        if (seen++ < 4)
+            std::printf("DMC4SE: movie draw (ps %08llx) without a fetch shader\n", (unsigned long long)ps_hash);
+        return;
+    }
+    const float rx = float(Dmc4FitSize().first) / 1920.0f, ry = float(Dmc4FitSize().second) / 1080.0f;
+    const auto& ud = regs.vs_program.user_data;
+    bool changed = false;
+    for (const auto& attrib : fetch->attributes) {
+        const auto buffer = attrib.GetSharp(vs_info);
+        const u32 stride = buffer.GetStride();
+        if (stride < 8 || stride > 64) continue;
+        u32 first = regs.index_offset;
+        if (first == 0 && fetch->vertex_offset_sgpr != -1) first = ud[fetch->vertex_offset_sgpr];
+        for (u32 k = 0; k < 6; ++k) {
+            const u64 at = u64(buffer.base_address) + u64(first + k) * stride + attrib.inst_offset;
+            float v[16];
+            if (!BsrRead(at, v, stride)) break;
+            if (seen < 3 && k < 4) {
+                std::printf("DMC4SE: movie draw ps %08llx vs %08llx stride %u vertex %u:",
+                            (unsigned long long)ps_hash, (unsigned long long)vs_info.pgm_hash, stride, k);
+                for (u32 c = 0; c < stride / 4; ++c) std::printf(" %g", double(v[c]));
+                std::printf("\n");
+            }
+            // Components 0, 1 are the position; coordinates of about W/1920 (H/1080) become 1.
+            for (u32 c = 2; c < stride / 4; ++c) {
+                const float r = (c % 2 == 0) ? rx : ry;
+                if (v[c] > r - 0.02f && v[c] < r + 0.02f) {
+                    reinterpret_cast<float*>(at)[c] = v[c] / r;
+                    changed = true;
+                }
+            }
+        }
+    }
+    ++seen;
+    if (changed && (fixed < 4 || (fixed & (fixed - 1)) == 0)) {
+        std::printf("DMC4SE: movie draw %u (ps %08llx): coordinates up to %g/%g now reach 1\n", fixed + 1,
+                    (unsigned long long)ps_hash, double(rx), double(ry));
+    }
+    if (changed) ++fixed;
+}
+""" + MOVIEUV_RAST_OLD
+MOVIEUV_CALL_OLD = '    BsrBlitFix(pipeline, Regs()); // bsr-android-blitfix\n'
+MOVIEUV_CALL_NEW = MOVIEUV_CALL_OLD + '    Dmc4MovieUvFix(pipeline, Regs()); // dmc4-android-movieuv\n'
+AVPLAYER_FILE = 'gpu/shadps4/core/libraries/avplayer/avplayer_source.cpp'
+
+
+# dmc4-android-movieuv2: the movie quad (ps c53a4610, vs 15bcc5c9) has no texture coordinates in its
+# vertices (position + zeros, log of 2026-12-11), so the shader works them out from constants. The
+# movie draws' user data (inline words and the first floats of the buffers they point to) are
+# logged, and constants that map the frame 1:1 to a 1920x1080 screen are set for the WxH frame:
+# (1/1920, 1/1080) -> (1/W, 1/H), (W/1920, H/1080) -> (1, 1), (1920, 1080) -> (W, H).
+MOVIEUV2_RE = re.compile(r"// dmc4-android-movieuv: DMC4SE's movie quad.*?\n}\n(?=// bsr-android-skipdraw)", re.S)
+MOVIEUV2_NEW = r"""// dmc4-android-movieuv2: DMC4SE's movie quad (DMC4_MOVIE_PS, default c53a4610; * = every pixel shader)
+// works its frame coordinates out from constants made for a 1920x1080 screen; the frames are scaled
+// to the back buffer (WxH), so while movie frames are scaled (the last one under 1 s ago) those
+// constants are set for WxH. The user data of the first movie draws is logged. DMC4_MOVIE_UV=0: off.
+static bool Dmc4MovieFixPair(float* f, float rx, float ry, float w, float h) {
+    auto near = [](float a, float b, float rel) { return a > b - b * rel && a < b + b * rel; };
+    if (near(f[0], 1.0f / 1920.0f, 1e-3f) && near(f[1], 1.0f / 1080.0f, 1e-3f)) {
+        f[0] = 1.0f / w; f[1] = 1.0f / h; return true;
+    }
+    if (rx < 1.0f && near(f[0], rx, 2e-4f) && near(f[1], ry, 2e-4f)) { f[0] = 1.0f; f[1] = 1.0f; return true; }
+    if (f[0] == 1920.0f && f[1] == 1080.0f) { f[0] = w; f[1] = h; return true; }
+    return false;
+}
+static void Dmc4MovieUvFix(const GraphicsPipeline* pipeline, const AmdGpu::Regs& regs) {
+    struct List { std::array<u64, 8> ps{}; u32 count = 0; bool any = false; };
+    static const List list = [] {
+        List l{};
+        const auto& fit = Dmc4FitSize();
+        const char* off = std::getenv("DMC4_MOVIE_UV");
+        if (!fit.first || fit.first >= 1920 || (off && off[0] == '0')) return l;
+        if (&g_dmc4_movie_ms == nullptr) {
+            std::printf("DMC4SE: movie coordinates fix unavailable (no AvPlayer link)\n");
+            return l;
+        }
+        const char* env = std::getenv("DMC4_MOVIE_PS");
+        if (!env) env = "c53a4610";
+        if (env[0] == '*') l.any = true;
+        for (const char* p = env; !l.any && *p && l.count < l.ps.size();) {
+            char* end = nullptr;
+            const unsigned long long v = std::strtoull(p, &end, 16);
+            if (end == p) break;
+            l.ps[l.count++] = v;
+            p = *end == ',' ? end + 1 : end;
+        }
+        std::printf("DMC4SE: movie draws (ps %s) sample their whole frame at %ux%u (DMC4_MOVIE_PS, DMC4_MOVIE_UV)\n",
+                    env, fit.first, fit.second);
+        return l;
+    }();
+    if (!list.count && !list.any) return;
+    const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (now - g_dmc4_movie_ms.load(std::memory_order_relaxed) > 1000) return;
+    const u64 ps_hash = pipeline->GetStage(Shader::SwStage::Fragment).pgm_hash;
+    bool listed = list.any;
+    for (u32 k = 0; k < list.count && !listed; ++k) listed = list.ps[k] == ps_hash;
+    if (!listed) return;
+    const float w = float(Dmc4FitSize().first), h = float(Dmc4FitSize().second);
+    const float rx = w / 1920.0f, ry = h / 1080.0f;
+    static u32 seen = 0, fixed = 0;
+    const bool log = seen < 3;
+    u32 changes = 0;
+    auto& rw = const_cast<AmdGpu::Regs&>(regs);
+    struct Stage { const char* name; u32* ud; };
+    const Stage stages[2] = {{"vs", rw.vs_program.user_data.data()}, {"ps", rw.ps_program.user_data.data()}};
+    for (const auto& st : stages) {
+        if (log) {
+            std::printf("DMC4SE: movie draw %u ps %08llx %s user data:", seen, (unsigned long long)ps_hash, st.name);
+            for (u32 i = 0; i < 16; ++i) {
+                float f; std::memcpy(&f, &st.ud[i], 4);
+                std::printf(" %08x(%g)", st.ud[i], double(f));
+            }
+            std::printf("\n");
+        }
+        // Inline constants in the user data.
+        for (u32 i = 0; i + 1 < 16; ++i) {
+            float f[2]; std::memcpy(f, &st.ud[i], 8);
+            if (Dmc4MovieFixPair(f, rx, ry, w, h)) { std::memcpy(&st.ud[i], f, 8); ++changes; ++i; }
+        }
+        // Buffers the user data points to (two words: 48-bit address).
+        for (u32 i = 0; i + 1 < 16; ++i) {
+            const u64 base = u64(st.ud[i]) | (u64(st.ud[i + 1] & 0xffffu) << 32);
+            float v[16];
+            if (!BsrRead(base, v, sizeof(v))) continue;
+            if (log) {
+                std::printf("DMC4SE:   %s ud[%u] -> %#llx:", st.name, i, (unsigned long long)base);
+                for (u32 c = 0; c < 16; ++c) std::printf(" %g", double(v[c]));
+                std::printf("\n");
+            }
+            for (u32 c = 0; c + 1 < 16; ++c) {
+                if (Dmc4MovieFixPair(&v[c], rx, ry, w, h)) {
+                    std::memcpy(reinterpret_cast<float*>(base) + c, &v[c], 8);
+                    ++changes;
+                    ++c;
+                }
+            }
+        }
+    }
+    ++seen;
+    if (changes && (fixed < 4 || (fixed & (fixed - 1)) == 0)) {
+        std::printf("DMC4SE: movie draw %u (ps %08llx): %u constants set for %gx%g\n", fixed + 1,
+                    (unsigned long long)ps_hash, changes, double(w), double(h));
+    }
+    if (changes) ++fixed;
+}
+"""
+
+# dmc4-android-moviegain2: the cutscene movies were very quiet at port gain 2 (user, 2026-12-11): 4.
+MOVIEGAIN2_OLD = '    export GOW3_AUDIO_PORT_GAIN=${GOW3_AUDIO_PORT_GAIN:-1=2.0}\n'
+MOVIEGAIN2_NEW = '    export GOW3_AUDIO_PORT_GAIN=${GOW3_AUDIO_PORT_GAIN:-1=4.0} # dmc4-android-moviegain2 (was 2)\n'
+
+# dmc4-android-movielit: the movie draws have no coordinates in their vertices and no constants (log of
+# 2026-12-11: vs user data = fetch shader + vertex table, ps user data = the frame's T#/S# only), so
+# the pixel shader maps the screen to the frame with literals for 1920x1080 (1/1920, 1/1080, ...).
+# In the shaders listed in DMC4_MOVIE_PS (default c53a4610) those literals are set for DMC4_FIT_SIZE
+# when the shader is translated; every float literal of those shaders is logged once.
+LIT_HELPER_OLD = 'namespace Shader::Gcn {\n'
+LIT_HELPER_NEW = r'''#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+namespace Shader::Gcn {
+
+// dmc4-android-movielit: literals for a 1920x1080 screen in the DMC4_MOVIE_PS pixel shaders are set
+// for the DMC4_FIT_SIZE back buffer (DMC4_MOVIE_UV=0: off). Each such shader's literals are logged.
+static u32 Dmc4MovieLiteral(u64 pgm_hash, u32 code) {
+    struct Cfg { std::array<u64, 8> ps{}; u32 count = 0; float w = 0, h = 0; };
+    static const Cfg cfg = [] {
+        Cfg c{};
+        const char* fit = std::getenv("DMC4_FIT_SIZE");
+        const char* off = std::getenv("DMC4_MOVIE_UV");
+        unsigned w = 0, h = 0;
+        if (!fit || (off && off[0] == '0') || std::sscanf(fit, "%ux%u", &w, &h) != 2 || !w || !h ||
+            (w >= 1920 && h >= 1080))
+            return c;
+        c.w = float(w);
+        c.h = float(h);
+        const char* env = std::getenv("DMC4_MOVIE_PS");
+        if (!env) env = "c53a4610";
+        for (const char* p = env; *p && c.count < c.ps.size();) {
+            char* end = nullptr;
+            const unsigned long long v = std::strtoull(p, &end, 16);
+            if (end == p) break;
+            c.ps[c.count++] = v;
+            p = *end == ',' ? end + 1 : end;
+        }
+        return c;
+    }();
+    if (!cfg.count) return code;
+    bool listed = false;
+    for (u32 k = 0; k < cfg.count && !listed; ++k) listed = cfg.ps[k] == (pgm_hash & 0xffffffffull) || cfg.ps[k] == pgm_hash;
+    if (!listed) return code;
+    float f;
+    std::memcpy(&f, &code, 4);
+    struct Map { float from, to; };
+    const Map maps[] = {
+        {1.0f / 1920.0f, 1.0f / cfg.w}, {0.5f / 1920.0f, 0.5f / cfg.w}, {1.0f / 1080.0f, 1.0f / cfg.h},
+        {0.5f / 1080.0f, 0.5f / cfg.h}, {1920.0f, cfg.w}, {1080.0f, cfg.h}, {960.0f, cfg.w * 0.5f},
+        {540.0f, cfg.h * 0.5f}, {-1.0f / 1080.0f, -1.0f / cfg.h}, {-2.0f / 1080.0f, -2.0f / cfg.h},
+        {2.0f / 1920.0f, 2.0f / cfg.w}, {2.0f / 1080.0f, 2.0f / cfg.h},
+    };
+    u32 out = code;
+    for (const auto& m : maps) {
+        const float d = m.from > 0 ? m.from : -m.from;
+        if (f > m.from - d * 1e-4f && f < m.from + d * 1e-4f) {
+            std::memcpy(&out, &m.to, 4);
+            break;
+        }
+    }
+    static u32 logged = 0;
+    if (logged < 64) {
+        ++logged;
+        std::printf("DMC4SE: shader %08llx literal %08x (%g)%s\n", (unsigned long long)pgm_hash, code,
+                    double(f), out != code ? " set for the back buffer" : "");
+    }
+    return out;
+}
+'''
+LIT_USE_OLD = '        value = get_imm(operand.code);\n'
+LIT_USE_NEW = '        value = get_imm(Dmc4MovieLiteral(info.pgm_hash, operand.code)); // dmc4-android-movielit\n'
+TRANSLATE_FILE = 'gpu/shadps4/shader_recompiler/frontend/translate/translate.cpp'
+
+# dmc4-android-cacheres: compiled shaders are kept on disk; the movie literals depend on the resolution,
+# so DMC4's shader cache is cleared once after this change and whenever render_resolution changes.
+CACHERES_OLD = ('    echo "DMC4SE: render_resolution $(setting render_resolution), surface $GOW3_WINDOW_SIZE, '
+                'screen scissor fix $GOW3_DMC_SCREEN_SCISSOR"\n')
+CACHERES_NEW = CACHERES_OLD + r'''    dmc4_cache_tag="movielit1 $(setting render_resolution)" # dmc4-android-cacheres
+    if [ "$(cat "$data_root/dmc4.cache_tag" 2>/dev/null)" != "$dmc4_cache_tag" ]; then
+        rm -rf "$files/home/gow3port/.local/share/shadPS4/cache/CUSA01708"
+        echo "$dmc4_cache_tag" > "$data_root/dmc4.cache_tag"
+        echo "DMC4SE: shader cache cleared ($dmc4_cache_tag)"
+    fi
+'''
+
+# dmc4-android-levels: the cutscene movies are still very quiet at port 1's gain 4 (user, 2026-12-11), so
+# which port carries them and how loud is not known: GOW3_AUDIO_LEVELS=1 logs every 5 s each port's
+# peak (after the gains, before the clip) and the volumes the game set (32768 = 0 dB).
+AUDIO_FILE = 'src/runtime_audio.c'
+LVL1_OLD = '    float extra_gain; /* dmc4-android-moviegain: GOW3_AUDIO_S16_GAIN on 16-bit stereo ports */\n'
+LVL1_NEW = LVL1_OLD + '    float lvl_peak; unsigned lvl_frames; /* dmc4-android-levels */\n'
+LVL2_OLD = '                if (left>1) left=1; if (left<-1) left=-1;\n'
+LVL2_NEW = ('                { float al=left<0 ? -left : left, ar=right<0 ? -right : right; /* dmc4-android-levels */\n'
+            '                  if (al>p->lvl_peak) p->lvl_peak=al; if (ar>p->lvl_peak) p->lvl_peak=ar; }\n' + LVL2_OLD)
+LVL3_OLD = '        if (p->dump) fwrite(converted,1,bytes,p->dump);\n'
+LVL3_NEW = r'''        { /* dmc4-android-levels: GOW3_AUDIO_LEVELS=1: each port's peak and volumes every 5 s */
+            static int levels=-1;
+            if (levels<0) { const char *e=getenv("GOW3_AUDIO_LEVELS"); levels=e && e[0]=='1'; }
+            if (levels) {
+                p->lvl_frames+=(unsigned)p->frames;
+                if (p->lvl_frames>=5u*48000u) {
+                    printf("Audio levels port %d: peak %.3f (gain %.2f), volumes %d %d %d %d %d %d %d %d\n",
+                           (int)(p-ports),(double)p->lvl_peak,(double)p->extra_gain,(int)p->volume[0],(int)p->volume[1],
+                           (int)p->volume[2],(int)p->volume[3],(int)p->volume[4],(int)p->volume[5],(int)p->volume[6],
+                           (int)p->volume[7]);
+                    p->lvl_peak=0; p->lvl_frames=0;
+                }
+            }
+        }
+''' + LVL3_OLD
+LVLRB_OLD = '    export GOW3_PASS_BARRIER=${GOW3_PASS_BARRIER:-1} # dmc4-android-barrier: every GPU (the black flashes)\n'
+LVLRB_NEW = LVLRB_OLD + '    export GOW3_AUDIO_LEVELS=${GOW3_AUDIO_LEVELS:-1} # dmc4-android-levels (the quiet movies)\n'
+
+# dmc4-android-pcmgain: the cutscene movies' sound is not on audio port 1 but in the Ngs2 mix (port 0:
+# GOW3_AUDIO_LEVELS, 2026-12-11, peak 0.15 during the intro with port 1 silent). The game plays the
+# AvPlayer sound as PCM sampler voices (its own sounds are ATRAC9): DMC4_PCM_GAIN (default 4) for those.
+NGS2_FILE = 'src/runtime_ngs2.c'
+PCM_OLD = ('static void route(Voice *v, const float *samples, uint32_t channels, uint32_t frames) {\n'
+           '    for (int p = 0; p < NGS2_MAX_PORTS; ++p) {\n')
+PCM_NEW = ('static void route(Voice *v, const float *samples, uint32_t channels, uint32_t frames) {\n'
+           '    float pcm_gain = 1.f; /* dmc4-android-pcmgain: DMC4_PCM_GAIN for PCM sampler voices (the movies) */\n'
+           '    if (rack_kind(v->rack->id) == 0 && v->format.waveform_type != NGS2_WAVE_ATRAC9) {\n'
+           '        static float g = -1.f;\n'
+           '        if (g < 0.f) {\n'
+           '            const char *e = getenv("DMC4_PCM_GAIN");\n'
+           '            g = e && *e ? (float)atof(e) : 4.f;\n'
+           '            printf("Runtime: Ngs2 PCM voices (the movies\' sound) x%.2f (DMC4_PCM_GAIN)\\n", (double)g);\n'
+           '        }\n'
+           '        pcm_gain = g;\n'
+           '    }\n'
+           '    for (int p = 0; p < NGS2_MAX_PORTS; ++p) {\n')
+PCM2_OLD = '        mix_into(d, samples, channels, frames, v->ports[p].volume, matrix, matrix ? v->matrix_levels[m] : 0);\n    }\n}\n'
+PCM2_NEW = ('        mix_into(d, samples, channels, frames, v->ports[p].volume * pcm_gain, matrix, matrix ? v->matrix_levels[m] : 0);\n'
+            '    }\n}\n')
+# The port 1 gain of dmc4-android-moviegain2 did nothing (port 1 stays silent): back to 2.
+MOVIEGAIN3_OLD = '    export GOW3_AUDIO_PORT_GAIN=${GOW3_AUDIO_PORT_GAIN:-1=4.0} # dmc4-android-moviegain2 (was 2)\n'
+MOVIEGAIN3_NEW = '    export GOW3_AUDIO_PORT_GAIN=${GOW3_AUDIO_PORT_GAIN:-1=2.0} # dmc4-android-moviegain2: port 1 is silent; dmc4-android-pcmgain\n'
+
+# dmc4-android-moviesprite: the pass dump of the intro at 540p (2026-12-11) shows the movie converted whole
+# into its own 960x540 target (vs f90f5dd9 ps a93c8b31: "CAPCOM PRESENTS" complete), then drawn onto the
+# screen by a 2D sprite (vs 7c15691a ps 5af574d8) sized for 1920x1080: only its top-left W/1920 showed.
+# While movie frames are scaled, such sprite draws (DMC4_MOVIE_SPRITE_PS, default 5af574d8) whose quad
+# reaches past the back buffer are scaled by W/1920, H/1080 into it (the fit of dmc4-android-fit).
+# The constant and literal experiments (movieuv2, movielit) found nothing: off unless DMC4_MOVIE_UV=1.
+SPRITE_HELPER_OLD = '// bsr-android-skipdraw: BSR_SKIP_DRAW_PS=hash[,hash] leaves out the draws with those pixel\n'
+SPRITE_HELPER_NEW = r"""// dmc4-android-moviesprite: while movie frames are scaled (the last one under 1 s ago), a sprite draw
+// with a DMC4_MOVIE_SPRITE_PS pixel shader (default 5af574d8) whose quad reaches past the WxH back
+// buffer (a 1920x1080 movie sprite) is scaled by W/1920, H/1080. DMC4_MOVIE_SPRITE=0: off.
+static bool Dmc4MovieSprite(const GraphicsPipeline* pipeline, const AmdGpu::Regs& regs) {
+    struct List { std::array<u64, 8> ps{}; u32 count = 0; };
+    static const List list = [] {
+        List l{};
+        const auto& fit = Dmc4FitSize();
+        const char* off = std::getenv("DMC4_MOVIE_SPRITE");
+        if (!fit.first || fit.first >= 1920 || (off && off[0] == '0') || &g_dmc4_movie_ms == nullptr) return l;
+        const char* env = std::getenv("DMC4_MOVIE_SPRITE_PS");
+        if (!env) env = "5af574d8";
+        for (const char* p = env; *p && l.count < l.ps.size();) {
+            char* end = nullptr;
+            const unsigned long long v = std::strtoull(p, &end, 16);
+            if (end == p) break;
+            l.ps[l.count++] = v;
+            p = *end == ',' ? end + 1 : end;
+        }
+        std::printf("DMC4SE: movie sprites (ps %s) drawn at %ux%u (DMC4_MOVIE_SPRITE_PS, DMC4_MOVIE_SPRITE)\n",
+                    env, fit.first, fit.second);
+        return l;
+    }();
+    if (!list.count) return false;
+    const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (now - g_dmc4_movie_ms.load(std::memory_order_relaxed) > 1000) return false;
+    const u64 ps_hash = pipeline->GetStage(Shader::SwStage::Fragment).pgm_hash;
+    bool listed = false;
+    for (u32 k = 0; k < list.count && !listed; ++k) listed = list.ps[k] == ps_hash;
+    if (!listed) return false;
+    static u32 seen = 0;
+    const float W = float(Dmc4FitSize().first), H = float(Dmc4FitSize().second);
+    const auto& vs_info = pipeline->GetStage(Shader::SwStage::Vertex);
+    const auto& fetch = pipeline->GetFetchShader();
+    bool known = false, big = false;
+    float max_x = 0.f, max_y = 0.f;
+    if (fetch && !fetch->attributes.empty()) {
+        const auto& attrib = fetch->attributes[0];
+        const auto buffer = attrib.GetSharp(vs_info);
+        const u32 stride = buffer.GetStride();
+        u32 first = regs.index_offset;
+        if (first == 0 && fetch->vertex_offset_sgpr != -1) first = regs.vs_program.user_data[fetch->vertex_offset_sgpr];
+        if (stride >= 8 && stride <= 64) {
+            for (u32 k = 0; k < 4; ++k) {
+                float v[2];
+                if (!BsrRead(u64(buffer.base_address) + u64(first + k) * stride + attrib.inst_offset, v, sizeof(v)))
+                    break;
+                known = true;
+                max_x = std::max(max_x, v[0]);
+                max_y = std::max(max_y, v[1] < 0 ? -v[1] : v[1]);
+            }
+        }
+        // Pixel positions past the back buffer, or clip positions past its edge.
+        if (known) big = max_x > 4.0f ? (max_x > W * 1.25f || max_y > H * 1.25f) : (max_x > 1.5f || max_y > 1.5f);
+    }
+    if (!known) big = true; // no readable positions: the movie sprite is the only listed draw during a movie
+    if (seen < 6) {
+        ++seen;
+        std::printf("DMC4SE: movie sprite ps %08llx vs %08llx: positions %s (max %g, %g) -> %s\n",
+                    (unsigned long long)ps_hash, (unsigned long long)vs_info.pgm_hash, known ? "read" : "unknown",
+                    double(max_x), double(max_y), big ? "scaled to fit" : "kept");
+    }
+    return big;
+}
+""" + SPRITE_HELPER_OLD
+SPRITE_USE_OLD = '    // bsr-android-uifit2 uiproj29: 2D projection fixed in Draw (BsrUiProjFix)\n'
+SPRITE_USE_NEW = ('    if (const auto& fit = Dmc4FitSize(); fit.first && state.width == fit.first && // dmc4-android-moviesprite\n'
+                  '        state.height == fit.second && target_scale[0] == 1.0f && target_scale[1] == 1.0f &&\n'
+                  '        Dmc4MovieSprite(pipeline, Regs())) {\n'
+                  '        target_scale = {float(fit.first) / 1920.0f, float(fit.second) / 1080.0f};\n'
+                  '    }\n' + SPRITE_USE_OLD)
+UVOFF_OLD = "        if (!fit.first || fit.first >= 1920 || (off && off[0] == '0')) return l;\n"
+UVOFF_NEW = "        if (!fit.first || fit.first >= 1920 || !(off && off[0] == '1')) return l; // dmc4-android-moviesprite: off by default\n"
+LITOFF_OLD = "        if (!fit || (off && off[0] == '0') || std::sscanf(fit, \"%ux%u\", &w, &h) != 2 || !w || !h ||\n"
+LITOFF_NEW = "        if (!fit || !(off && off[0] == '1') || std::sscanf(fit, \"%ux%u\", &w, &h) != 2 || !w || !h || // dmc4-android-moviesprite: off\n"
+
+# dmc4-android-spriteuv: scaling the movie sprite (moviesprite) put the same cut picture into the top-left
+# quarter (2026-12-11): the sprite already fills the 960x540 screen, but its texture coordinates run to
+# W/1920 of the movie target (the game takes the target for 1920x1080). So the sprite keeps its size and,
+# before its vertices are read, its coordinates of about W/1920 (H/1080) become 1.
+SPRITEUV_SCALE_OLD = '        Dmc4MovieSprite(pipeline, Regs())) {\n'
+SPRITEUV_SCALE_NEW = '        (false && Dmc4MovieSprite(pipeline, Regs()))) { // dmc4-android-spriteuv: the sprite keeps its size\n'
+SPRITEUV_FN_OLD = '// bsr-android-skipdraw: BSR_SKIP_DRAW_PS=hash[,hash] leaves out the draws with those pixel\n'
+SPRITEUV_FN_NEW = r"""// dmc4-android-spriteuv: while movie frames are scaled, the movie sprite's (DMC4_MOVIE_SPRITE_PS, default
+// 5af574d8) texture coordinates of about W/1920 (H/1080) become 1: it samples its whole movie target.
+static void Dmc4MovieSpriteUv(const GraphicsPipeline* pipeline, const AmdGpu::Regs& regs) {
+    struct List { std::array<u64, 8> ps{}; u32 count = 0; };
+    static const List list = [] {
+        List l{};
+        const auto& fit = Dmc4FitSize();
+        const char* off = std::getenv("DMC4_MOVIE_SPRITE");
+        if (!fit.first || fit.first >= 1920 || (off && off[0] == '0') || &g_dmc4_movie_ms == nullptr) return l;
+        const char* env = std::getenv("DMC4_MOVIE_SPRITE_PS");
+        if (!env) env = "5af574d8";
+        for (const char* p = env; *p && l.count < l.ps.size();) {
+            char* end = nullptr;
+            const unsigned long long v = std::strtoull(p, &end, 16);
+            if (end == p) break;
+            l.ps[l.count++] = v;
+            p = *end == ',' ? end + 1 : end;
+        }
+        std::printf("DMC4SE: movie sprites (ps %s) sample their whole target at %ux%u (DMC4_MOVIE_SPRITE)\n", env,
+                    fit.first, fit.second);
+        return l;
+    }();
+    if (!list.count) return;
+    const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (now - g_dmc4_movie_ms.load(std::memory_order_relaxed) > 1000) return;
+    const u64 ps_hash = pipeline->GetStage(Shader::SwStage::Fragment).pgm_hash;
+    bool listed = false;
+    for (u32 k = 0; k < list.count && !listed; ++k) listed = list.ps[k] == ps_hash;
+    if (!listed) return;
+    const auto& vs_info = pipeline->GetStage(Shader::SwStage::Vertex);
+    const auto& fetch = pipeline->GetFetchShader();
+    static u32 seen = 0, fixed = 0;
+    if (!fetch) {
+        if (seen++ < 4) std::printf("DMC4SE: movie sprite (ps %08llx) without a fetch shader\n", (unsigned long long)ps_hash);
+        return;
+    }
+    const float rx = float(Dmc4FitSize().first) / 1920.0f, ry = float(Dmc4FitSize().second) / 1080.0f;
+    const auto& ud = regs.vs_program.user_data;
+    bool changed = false;
+    u32 ai = 0;
+    for (const auto& attrib : fetch->attributes) {
+        ++ai;
+        const auto buffer = attrib.GetSharp(vs_info);
+        const u32 stride = buffer.GetStride();
+        if (stride < 8 || stride > 64) continue;
+        u32 first = regs.index_offset;
+        if (first == 0 && fetch->vertex_offset_sgpr != -1) first = ud[fetch->vertex_offset_sgpr];
+        for (u32 k = 0; k < 4; ++k) {
+            const u64 at = u64(buffer.base_address) + u64(first + k) * stride + attrib.inst_offset;
+            float v[16];
+            if (!BsrRead(at, v, stride)) break;
+            if (seen < 2) {
+                std::printf("DMC4SE: movie sprite vs %08llx attrib %u stride %u vertex %u:",
+                            (unsigned long long)vs_info.pgm_hash, ai - 1, stride, k);
+                for (u32 c = 0; c < stride / 4; ++c) std::printf(" %g", double(v[c]));
+                std::printf("\n");
+            }
+            for (u32 c = 0; c < stride / 4; ++c) {
+                const bool nx = v[c] > rx - 0.02f && v[c] < rx + 0.02f;
+                const bool ny = v[c] > ry - 0.02f && v[c] < ry + 0.02f;
+                if (nx || ny) {
+                    reinterpret_cast<float*>(at)[c] = v[c] / (nx ? rx : ry);
+                    changed = true;
+                }
+            }
+        }
+    }
+    ++seen;
+    if (changed && (fixed < 4 || (fixed & (fixed - 1)) == 0)) {
+        std::printf("DMC4SE: movie sprite %u (ps %08llx): coordinates up to %g/%g now reach 1\n", fixed + 1,
+                    (unsigned long long)ps_hash, double(rx), double(ry));
+    }
+    if (changed) ++fixed;
+}
+""" + SPRITEUV_FN_OLD
+SPRITEUV_CALL_OLD = '    Dmc4MovieUvFix(pipeline, Regs()); // dmc4-android-movieuv\n'
+SPRITEUV_CALL_NEW = SPRITEUV_CALL_OLD + '    Dmc4MovieSpriteUv(pipeline, Regs()); // dmc4-android-spriteuv\n'
+
+# dmc4-android-imagewatch: at 540p the intro's movie sprite samples 0x108a428000 while the movie is converted
+# into a render target at 0x108a438000 (log of 2026-12-11), and the sprite shows the picture cut. To see how
+# the texture cache gives the sprite its texture, GOW3_IMAGE_WATCH=<hex address>[,...] logs every image
+# lookup (not served by the lookup cache) whose range or whose overlapping images contain such an address:
+# the request, the images found there, and the image and view it gets.
+WATCH_NEW_OLD = '    // Create and register a new image\n'
+WATCH_NEW_NEW = '    const bool dmc4_watch_new = !image_id; // dmc4-android-imagewatch\n' + WATCH_NEW_OLD
+WATCH_LOG_OLD = '    // If the image requested is a subresource of the image from cache record its location.\n'
+WATCH_LOG_NEW = r'''    { // dmc4-android-imagewatch: GOW3_IMAGE_WATCH=<hex address>[,...]
+        static const std::vector<u64> watch = [] {
+            std::vector<u64> list;
+            const char* env = std::getenv("GOW3_IMAGE_WATCH");
+            for (const char* p = env ? env : ""; *p;) {
+                char* end = nullptr;
+                const unsigned long long v = std::strtoull(p, &end, 16);
+                if (end == p) break;
+                list.push_back(v);
+                p = *end == ',' ? end + 1 : end;
+            }
+            if (!list.empty()) std::printf("Texture cache: watching %zu address(es) (GOW3_IMAGE_WATCH)\n", list.size());
+            return list;
+        }();
+        static u32 watch_lines = 0;
+        const auto contains = [](const ImageInfo& i, u64 a) {
+            return a >= i.guest_address && a < i.guest_address + i.guest_size;
+        };
+        bool hit = false;
+        for (const u64 a : watch) {
+            hit = hit || contains(info, a);
+            for (const auto& cid : image_ids) hit = hit || contains(slot_images[cid].info, a);
+        }
+        if (hit && watch_lines < 80) {
+            ++watch_lines;
+            const auto describe = [](const ImageInfo& i) {
+                char text[200];
+                std::snprintf(text, sizeof(text), "%#llx+%#x %ux%u pitch %u %s tile %u mips %u layers %u",
+                              (unsigned long long)i.guest_address, i.guest_size, i.size.width, i.size.height,
+                              i.pitch, vk::to_string(i.pixel_format).c_str(), u32(i.tile_mode),
+                              u32(i.resources.levels), u32(i.resources.layers));
+                return std::string(text);
+            };
+            std::printf("Image watch: request %s binding %u\n", describe(info).c_str(), u32(desc.type));
+            for (const auto& cid : image_ids)
+                std::printf("Image watch:   found %s\n", describe(slot_images[cid].info).c_str());
+            std::printf("Image watch:   -> %s %s, view mip %d slice %d\n", dmc4_watch_new ? "new" : "existing",
+                        describe(slot_images[image_id].info).c_str(), view_mip, view_slice);
+        }
+    }
+''' + WATCH_LOG_OLD
+TEXCACHE_FILE = 'gpu/shadps4/video_core/texture_cache/texture_cache.cpp'
+
+# dmc4-android-uvmul: one run with every log (2026-12-11): the movie is converted whole into the 960x540 target
+# 0x108a428000 (pass 002) and the sprite (pass 015) samples that same image, with no constants of its own, yet
+# shows its top-left W/1920. The sprite's texture coordinates are 16-bit integers at byte 16 of each 32-byte
+# vertex (4 .. 4091: 4096 = the whole texture). While movie frames are scaled they are multiplied by
+# DMC4_MOVIE_SPRITE_UVMUL (default 1920/W), once (values past 4200 are left alone).
+UVMUL_FN_OLD = '// bsr-android-skipdraw: BSR_SKIP_DRAW_PS=hash[,hash] leaves out the draws with those pixel\n'
+UVMUL_FN_NEW = r"""// dmc4-android-uvmul: the movie sprite's 16-bit texture coordinates (byte 16 of its 32-byte vertices) times
+// DMC4_MOVIE_SPRITE_UVMUL (default 1920/W) while movie frames are scaled; DMC4_MOVIE_SPRITE=0: off.
+static void Dmc4MovieSpriteUvMul(const GraphicsPipeline* pipeline, const AmdGpu::Regs& regs) {
+    static const float mul = [] {
+        const auto& fit = Dmc4FitSize();
+        const char* off = std::getenv("DMC4_MOVIE_SPRITE");
+        if (!fit.first || fit.first >= 1920 || (off && off[0] == '0') || &g_dmc4_movie_ms == nullptr) return 0.0f;
+        const char* env = std::getenv("DMC4_MOVIE_SPRITE_UVMUL");
+        const float m = env && *env ? float(std::atof(env)) : 1920.0f / float(fit.first);
+        std::printf("DMC4SE: movie sprite coordinates x%g (DMC4_MOVIE_SPRITE_UVMUL)\n", double(m));
+        return m;
+    }();
+    if (mul <= 0.0f || mul == 1.0f) return;
+    const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (now - g_dmc4_movie_ms.load(std::memory_order_relaxed) > 1000) return;
+    static const u64 sprite_ps = [] {
+        const char* env = std::getenv("DMC4_MOVIE_SPRITE_PS");
+        return env && *env ? u64(std::strtoull(env, nullptr, 16)) : u64(0x5af574d8);
+    }();
+    if (pipeline->GetStage(Shader::SwStage::Fragment).pgm_hash != sprite_ps) return;
+    const auto& vs_info = pipeline->GetStage(Shader::SwStage::Vertex);
+    const auto& fetch = pipeline->GetFetchShader();
+    if (!fetch || fetch->attributes.empty()) return;
+    const auto& attrib = fetch->attributes[0];
+    const auto buffer = attrib.GetSharp(vs_info);
+    if (buffer.GetStride() != 32) return;
+    u32 first = regs.index_offset;
+    if (first == 0 && fetch->vertex_offset_sgpr != -1) first = regs.vs_program.user_data[fetch->vertex_offset_sgpr];
+    s16 uv[4][2];
+    u64 at[4];
+    for (u32 k = 0; k < 4; ++k) {
+        at[k] = u64(buffer.base_address) + u64(first + k) * 32 + attrib.inst_offset + 16;
+        if (!BsrRead(at[k], uv[k], sizeof(uv[k]))) return;
+        for (u32 c = 0; c < 2; ++c)
+            if (uv[k][c] > 4200 || uv[k][c] < -200) return; // done already, or not texture coordinates
+    }
+    for (u32 k = 0; k < 4; ++k) {
+        s16 out[2];
+        for (u32 c = 0; c < 2; ++c) {
+            const float v = float(uv[k][c]) * mul;
+            out[c] = s16(v > 32767.f ? 32767.f : v < -32768.f ? -32768.f : v);
+        }
+        std::memcpy(reinterpret_cast<void*>(at[k]), out, sizeof(out));
+    }
+    static u32 fixed = 0;
+    if (fixed < 4 || (fixed & (fixed - 1)) == 0)
+        std::printf("DMC4SE: movie sprite %u: coordinates %d,%d..%d,%d x%g\n", fixed + 1, uv[0][0], uv[0][1],
+                    uv[3][0], uv[3][1], double(mul));
+    ++fixed;
+}
+""" + UVMUL_FN_OLD
+UVMUL_CALL_OLD = '    Dmc4MovieSpriteUv(pipeline, Regs()); // dmc4-android-spriteuv\n'
+UVMUL_CALL_NEW = UVMUL_CALL_OLD + '    Dmc4MovieSpriteUvMul(pipeline, Regs()); // dmc4-android-uvmul\n'
+
+# dmc4-android-moviefix: below 540p the intro movie's render target came out invalid (cb0 off, format 0) and the
+# intro stayed black (pass log 2026-12-12, 480p and 360p). The 480p/360p patches now carry Basara's moviefix (the
+# render-target size-fitting loop skips targets without the 0x3e flags; the same MT Framework code), so the movie
+# target keeps 1920x1080: the frames stay 1920x1080 and the movie sprite needs no coordinate change.
+MOVIEFIX_OLD = '    [ "$render_res" != 1920x1080 ] && export DMC4_FIT_SIZE=${DMC4_FIT_SIZE:-$render_res}\n'
+MOVIEFIX_NEW = MOVIEFIX_OLD + (
+    '    case "$(setting render_resolution)" in 480p|360p) # dmc4-android-moviefix: the movie target stays 1920x1080\n'
+    '        export DMC4_MOVIE_SIZE=${DMC4_MOVIE_SIZE:-1920x1080} DMC4_MOVIE_SPRITE_UVMUL=${DMC4_MOVIE_SPRITE_UVMUL:-1} ;;\n'
+    '    esac\n')
+
+# dmc4-android-moviefix2: with the movie target at 1920x1080 (moviefix) the intro showed at 480p/360p, but cut to
+# its top-left W/1920 like 540p was: the sprite still needs its coordinates times 1920/W (dmc4-android-uvmul).
+MOVIEFIX2_OLD = '        export DMC4_MOVIE_SIZE=${DMC4_MOVIE_SIZE:-1920x1080} DMC4_MOVIE_SPRITE_UVMUL=${DMC4_MOVIE_SPRITE_UVMUL:-1} ;;\n'
+MOVIEFIX2_NEW = '        export DMC4_MOVIE_SIZE=${DMC4_MOVIE_SIZE:-1920x1080} ;; # dmc4-android-moviefix2: sprite coordinates x1920/W\n'
+
+# dmc4-android-movieclock: at 480p/360p the movie frames stay 1920x1080 (moviefix), so the movie clock that gates
+# the sprite fix (set only for scaled frames) never ran and the intro stayed cut: it is set for every movie frame.
+MOVIECLOCK_OLD = '    if (movie_scaled) { // dmc4-android-movieuv\n'
+MOVIECLOCK_NEW = '    if (movie_size.first) { // dmc4-android-movieuv; dmc4-android-movieclock: every movie frame, scaled or not\n'
+
+# dmc4-android-cheats: Infinite Health, 1 Hit Kill, Red Orbs, Proud Souls, Devil Trigger, Royal Guard (see the C comment);
+# the launcher's Cheat tab, the in-game menu and the badge are dmc4_launcher.py's. dmc.ini dmc4_cheats=0 leaves them out.
+DMC4CHEATS_FN_OLD = 'static void apply_patches(const char *path, Segment *segments, uint64_t ns, const Reloc *relocs, uint64_t nr) {\n'
+DMC4CHEATS_FN_NEW = r'''/* dmc4-android-cheats: Devil May Cry 4 SE (CUSA01708 v01.00) cheats, single player, offline. The sites are those of
+ * Weysincha's GoldHEN cheats for this eboot (GoldHEN_Cheat_Repository CUSA01708_01.00: God mode, Inf Red Orbs, Inf Proud
+ * Souls, Inf Devil Trigger, Dante Inf Royal Guard), here each a jump to a cave that reads its flag byte first, so with every
+ * flag 0 the game runs its own instructions; 1 Hit Kill is ours (the same damage site: enemies' HP to 0). The hooks' bytes
+ * are checked against the image before anything is written; the caves sit in the zero tail of the code segment's last page
+ * (0xee7228..0xee8000, GoldHEN's cave place), the flags after the data segment's end on its last page (0x1292f00 + 0
+ * godmode, 1 onehit, 2 orbs, 3 souls, 4 dt, 5 royal). DMC4_CHEATS (run-bionic.sh) installs them; the flags come from
+ * DMC4_CHEATS_FILE ("godmode=1" lines), read again every 300 ms, so the in-game menu changes them while playing. */
+static const unsigned char dmc4_cw0[50] = {0xc5,0xfa,0x10,0x43,0x40,0xc5,0xfa,0x5c,0xd9,0x83,0xbb,0x9c,0x00,0x00,0x00,0x03,0x75,0x0e,0x80,0x3d,0xa7,0xbc,0x3a,0x00,0x00,0x74,0x12,0xe9,0x91,0xea,0x3a,0xff,0x80,0x3d,0x9a,0xbc,0x3a,0x00,0x00,0x74,0x04,0xc5,0xe0,0x57,0xdb,0xe9,0x7a,0xea,0x3a,0xff};
+static const unsigned char dmc4_cw1[9] = {0xe9,0x58,0x15,0xc5,0x00,0x90,0x90,0x90,0x90};
+static const unsigned char dmc4_co1[9] = {0xc5,0xfa,0x10,0x43,0x40,0xc5,0xfa,0x5c,0xd9};
+static const unsigned char dmc4_cw2[25] = {0x8b,0x83,0x84,0x01,0x00,0x00,0x80,0x3d,0x75,0xbc,0x3a,0x00,0x00,0x74,0x05,0xb8,0x7f,0x96,0x98,0x00,0xe9,0x51,0xc9,0x31,0xff};
+static const unsigned char dmc4_cw3[6] = {0xe9,0x97,0x36,0xce,0x00,0x90};
+static const unsigned char dmc4_co3[6] = {0x8b,0x83,0x84,0x01,0x00,0x00};
+static const unsigned char dmc4_cw4[24] = {0x80,0x3d,0x5c,0xbc,0x3a,0x00,0x00,0x74,0x05,0xb8,0x3f,0x42,0x0f,0x00,0x3d,0x3f,0x42,0x0f,0x00,0xe9,0x69,0x8d,0x33,0xff};
+static const unsigned char dmc4_cw5[5] = {0xe9,0x7f,0x72,0xcc,0x00};
+static const unsigned char dmc4_co5[5] = {0x3d,0x3f,0x42,0x0f,0x00};
+static const unsigned char dmc4_cw6[24] = {0x80,0x3d,0x3c,0xbc,0x3a,0x00,0x00,0x74,0x05,0xb8,0x3f,0x42,0x0f,0x00,0x3d,0x3f,0x42,0x0f,0x00,0xe9,0x79,0x8d,0x33,0xff};
+static const unsigned char dmc4_cw7[5] = {0xe9,0x6f,0x72,0xcc,0x00};
+static const unsigned char dmc4_co7[5] = {0x3d,0x3f,0x42,0x0f,0x00};
+static const unsigned char dmc4_cw8[24] = {0x80,0x3d,0x1c,0xbc,0x3a,0x00,0x00,0x74,0x05,0xb8,0x3f,0x42,0x0f,0x00,0x3d,0x3f,0x42,0x0f,0x00,0xe9,0x85,0x8d,0x33,0xff};
+static const unsigned char dmc4_cw9[5] = {0xe9,0x63,0x72,0xcc,0x00};
+static const unsigned char dmc4_co9[5] = {0x3d,0x3f,0x42,0x0f,0x00};
+static const unsigned char dmc4_cw10[24] = {0x80,0x3d,0xfc,0xbb,0x3a,0x00,0x00,0x74,0x05,0xb8,0x3f,0x42,0x0f,0x00,0x3d,0x3f,0x42,0x0f,0x00,0xe9,0x8e,0x8d,0x33,0xff};
+static const unsigned char dmc4_cw11[5] = {0xe9,0x5a,0x72,0xcc,0x00};
+static const unsigned char dmc4_co11[5] = {0x3d,0x3f,0x42,0x0f,0x00};
+static const unsigned char dmc4_cw12[24] = {0x80,0x3d,0xdc,0xbb,0x3a,0x00,0x00,0x74,0x05,0xb8,0x3f,0x42,0x0f,0x00,0x3d,0x3f,0x42,0x0f,0x00,0xe9,0x97,0x8d,0x33,0xff};
+static const unsigned char dmc4_cw13[5] = {0xe9,0x51,0x72,0xcc,0x00};
+static const unsigned char dmc4_co13[5] = {0x3d,0x3f,0x42,0x0f,0x00};
+static const unsigned char dmc4_cw14[30] = {0x80,0x3d,0xbd,0xbb,0x3a,0x00,0x00,0x74,0x08,0xc5,0xfa,0x10,0x8b,0x68,0x2a,0x00,0x00,0xc5,0xfa,0x11,0x8b,0x64,0x2a,0x00,0x00,0xe9,0x7e,0x04,0x6b,0xff};
+static const unsigned char dmc4_cw15[8] = {0xe9,0x67,0xfb,0x94,0x00,0x90,0x90,0x90};
+static const unsigned char dmc4_co15[8] = {0xc5,0xfa,0x11,0x8b,0x64,0x2a,0x00,0x00};
+static const unsigned char dmc4_cw16[30] = {0x80,0x3d,0x9d,0xbb,0x3a,0x00,0x00,0x74,0x08,0xc5,0xfa,0x10,0x8b,0x68,0x2a,0x00,0x00,0xc5,0xfa,0x11,0x8b,0x64,0x2a,0x00,0x00,0xe9,0x67,0x03,0x6b,0xff};
+static const unsigned char dmc4_cw17[8] = {0xe9,0x7e,0xfc,0x94,0x00,0x90,0x90,0x90};
+static const unsigned char dmc4_co17[8] = {0xc5,0xfa,0x11,0x8b,0x64,0x2a,0x00,0x00};
+static const unsigned char dmc4_cw18[30] = {0x80,0x3d,0x7d,0xbb,0x3a,0x00,0x00,0x74,0x08,0xc5,0xfa,0x10,0x8b,0x68,0x2a,0x00,0x00,0xc5,0xfa,0x11,0x8b,0x64,0x2a,0x00,0x00,0xe9,0x29,0x11,0x6b,0xff};
+static const unsigned char dmc4_cw19[8] = {0xe9,0xbc,0xee,0x94,0x00,0x90,0x90,0x90};
+static const unsigned char dmc4_co19[8] = {0xc5,0xfa,0x11,0x8b,0x64,0x2a,0x00,0x00};
+static const unsigned char dmc4_cw20[30] = {0x80,0x3d,0x5e,0xbb,0x3a,0x00,0x00,0x74,0x08,0xc5,0xfa,0x11,0x83,0x40,0x99,0x01,0x00,0xc5,0xfa,0x10,0x83,0x40,0x99,0x01,0x00,0xe9,0x08,0x94,0x1d,0xff};
+static const unsigned char dmc4_cw21[8] = {0xe9,0xdd,0x6b,0xe2,0x00,0x90,0x90,0x90};
+static const unsigned char dmc4_co21[8] = {0xc5,0xfa,0x10,0x83,0x40,0x99,0x01,0x00};
+static const struct { uint64_t at; uint32_t len; const unsigned char *now, *was; } dmc4_cheat_writes[] = {
+    {0xee7240, 50, dmc4_cw0, 0},
+    {0x295ce3, 9, dmc4_cw1, dmc4_co1},
+    {0xee7280, 25, dmc4_cw2, 0},
+    {0x203be4, 6, dmc4_cw3, dmc4_co3},
+    {0xee72a0, 24, dmc4_cw4, 0},
+    {0x22001c, 5, dmc4_cw5, dmc4_co5},
+    {0xee72c0, 24, dmc4_cw6, 0},
+    {0x22004c, 5, dmc4_cw7, dmc4_co7},
+    {0xee72e0, 24, dmc4_cw8, 0},
+    {0x220078, 5, dmc4_cw9, dmc4_co9},
+    {0xee7300, 24, dmc4_cw10, 0},
+    {0x2200a1, 5, dmc4_cw11, dmc4_co11},
+    {0xee7320, 24, dmc4_cw12, 0},
+    {0x2200ca, 5, dmc4_cw13, dmc4_co13},
+    {0xee7340, 30, dmc4_cw14, 0},
+    {0x5977d4, 8, dmc4_cw15, dmc4_co15},
+    {0xee7360, 30, dmc4_cw16, 0},
+    {0x5976dd, 8, dmc4_cw17, dmc4_co17},
+    {0xee7380, 30, dmc4_cw18, 0},
+    {0x5984bf, 8, dmc4_cw19, dmc4_co19},
+    {0xee73a0, 30, dmc4_cw20, 0},
+    {0xc07be, 8, dmc4_cw21, dmc4_co21},
+};
+#define DMC4_CHEAT_FLAGS 0x1292f00
+static char dmc4_cheat_path[512];
+static void dmc4_cheat_apply(const char *spec) {
+    static int last[6] = {-1, -1, -1, -1, -1, -1};
+    static const char *const names[6] = {"godmode", "onehit", "orbs", "souls", "dt", "royal"};
+    volatile unsigned char *f = (volatile unsigned char *)(image + DMC4_CHEAT_FLAGS);
+    for (int k = 0; k < 6; ++k) {
+        int v = 0;
+        const char *p = spec;
+        while ((p = strstr(p, names[k])) != NULL) {
+            const char *q = p + strlen(names[k]);
+            if ((p == spec || strchr(",; \n\r\t", p[-1])) && *q == '=') { v = atoi(q + 1); break; }
+            p = q;
+        }
+        v = v == 1;
+        if (v == last[k]) continue;
+        f[k] = (unsigned char)v;
+        printf("DMC4SE: cheat %s %s\n", names[k], v ? "on" : "off");
+        fflush(stdout);
+        last[k] = v;
+    }
+}
+#ifndef _WIN32
+static void *dmc4_cheat_watch(void *unused) {
+    (void)unused;
+    char buf[256], seen[256] = "";
+    for (;;) {
+        FILE *in = fopen(dmc4_cheat_path, "r");
+        size_t n = 0;
+        if (in) { n = fread(buf, 1, sizeof buf - 1, in); fclose(in); }
+        buf[n] = 0;
+        if (strcmp(buf, seen)) { dmc4_cheat_apply(buf); strcpy(seen, buf); }
+        usleep(300 * 1000);
+    }
+    return NULL;
+}
+#endif
+static void dmc4_cheats_install(Segment *segments, uint64_t ns) {
+    const char *t = getenv("GOW3_GAME_TITLE"), *on = getenv("DMC4_CHEATS"), *file = getenv("DMC4_CHEATS_FILE");
+    if (!t || strcmp(t, "CUSA01708") || !on || !on[0] || !strcmp(on, "0")) return;
+    const size_t count = sizeof dmc4_cheat_writes / sizeof dmc4_cheat_writes[0];
+    /* The code segment ends at 0xee7228 and the data segment starts at 0xee8000: the caves lie between, in the image. */
+    if (!mapped(segments, ns, 0xee7227, 1) || !mapped(segments, ns, 0xee8000, 1)) {
+        printf("DMC4SE: cheats not installed: not the v01.00 layout\n");
+        return;
+    }
+    for (size_t k = 0; k < count; ++k) {
+        const uint64_t at = dmc4_cheat_writes[k].at;
+        const uint32_t len = dmc4_cheat_writes[k].len;
+        int ok;
+        if (dmc4_cheat_writes[k].was) {
+            ok = mapped(segments, ns, at, len) && !memcmp(image + at, dmc4_cheat_writes[k].was, len);
+        } else {
+            ok = at >= 0xee7228 && at + len <= 0xee8000;
+            for (uint32_t i = 0; i < len && ok; ++i) ok = image[at + i] == 0;
+        }
+        if (!ok) { printf("DMC4SE: cheats not installed: unexpected bytes at %#llx\n", (unsigned long long)at); return; }
+    }
+    if (!mapped(segments, ns, 0x12928df, 1) || ((DMC4_CHEAT_FLAGS + 8 - 1) & ~0xfffull) != (0x12928dfull & ~0xfffull)) {
+        printf("DMC4SE: cheats not installed: the flags' page is not the data segment's last\n");
+        return;
+    }
+    for (size_t k = 0; k < count; ++k)
+        memcpy(image + dmc4_cheat_writes[k].at, dmc4_cheat_writes[k].now, dmc4_cheat_writes[k].len);
+    memset(image + DMC4_CHEAT_FLAGS, 0, 8);
+    printf("DMC4SE: cheats installed (%zu writes; God Mode, 1 Hit Kill, Red Orbs, Proud Souls, Devil Trigger, Royal Guard)\n", count);
+    dmc4_cheat_apply(on);
+#ifndef _WIN32
+    if (file && *file && strlen(file) + 4 < sizeof dmc4_cheat_path) {
+        char marker[sizeof dmc4_cheat_path];
+        snprintf(marker, sizeof marker, "%s.on", file); /* the in-game menu: the cheats are in this run */
+        FILE *m = fopen(marker, "w");
+        if (m) fclose(m);
+        strcpy(dmc4_cheat_path, file);
+        pthread_t th;
+        if (!pthread_create(&th, NULL, dmc4_cheat_watch, NULL)) pthread_detach(th);
+    }
+#endif
+}
+''' + DMC4CHEATS_FN_OLD
+DMC4CHEATS_CALL_OLD = '    bsr_cheats_install(segments, ns); /* bsr-android-cheats */\n'
+DMC4CHEATS_CALL_NEW = DMC4CHEATS_CALL_OLD + '    dmc4_cheats_install(segments, ns); /* dmc4-android-cheats */\n'
+PROBE_FILE = 'src/probe.c'
+DMC4CHEATSRB_OLD = '    case "$(setting render_resolution)" in 480p|360p) # dmc4-android-moviefix: the movie target stays 1920x1080\n'
+DMC4CHEATSRB_NEW = ('    rm -f "$data_root/cheats.state.on" # dmc4-android-cheats: probe.c writes it when the cheats are in\n'
+                    '    if [ "$(setting dmc4_cheats)" != 0 ] && [ -z "${DMC4_CHEATS:-}" ]; then\n'
+                    '        export DMC4_CHEATS=1 DMC4_CHEATS_FILE="$data_root/cheats.state"\n'
+                    '        echo "DMC4SE: cheats on ($(tr \'\\n\' \' \' < "$DMC4_CHEATS_FILE" 2>/dev/null))"\n'
+                    '    fi\n' + DMC4CHEATSRB_OLD)
+
+# dmc4-android-lightbarrier: the barrier after every render pass (the fix of the black flashes) costs a little GPU time
+# (a bit steadier without it, 2026-12-12). GOW3_PASS_BARRIER=2 makes it lighter: only a later pass's shader and copy
+# reads wait for the attachment writes (the flashes were a pass reading its predecessor's targets too early), not the
+# next pass's own attachment work. 1 stays the full barrier (the default).
+LIGHTBAR_OLD1 = ("        const bool on = env && env[0] == '1';\n"
+                 '        if (on) std::printf("GPU: memory barrier after every render pass (GOW3_PASS_BARRIER=1)\\n");\n'
+                 "        return on;\n"
+                 "    }();\n")
+LIGHTBAR_NEW1 = ("        const bool on = env && (env[0] == '1' || env[0] == '2');\n"
+                 '        if (on) std::printf("GPU: memory barrier after every render pass (GOW3_PASS_BARRIER=%c%s)\\n", env[0],\n'
+                 '                            env[0] == \'2\' ? ": shader and copy reads only" : ""); // dmc4-android-lightbarrier\n'
+                 "        return on;\n"
+                 "    }();\n"
+                 "    static const bool light_barrier = [] { // dmc4-android-lightbarrier\n"
+                 '        const char* env = std::getenv("GOW3_PASS_BARRIER");\n'
+                 "        return env && env[0] == '2';\n"
+                 "    }();\n")
+LIGHTBAR_OLD2 = ("            cmdbuf.pipelineBarrier2(vk::DependencyInfo{.memoryBarrierCount = 1, .pMemoryBarriers = &mb});\n"
+                 "        }\n"
+                 "    });\n"
+                 "}\n")
+LIGHTBAR_NEW2 = ("            const vk::MemoryBarrier2 light{ // dmc4-android-lightbarrier\n"
+                 "                .srcStageMask = mb.srcStageMask,\n"
+                 "                .srcAccessMask = mb.srcAccessMask,\n"
+                 "                .dstStageMask = vk::PipelineStageFlagBits2::eFragmentShader |\n"
+                 "                                vk::PipelineStageFlagBits2::eComputeShader |\n"
+                 "                                vk::PipelineStageFlagBits2::eTransfer,\n"
+                 "                .dstAccessMask = vk::AccessFlagBits2::eShaderRead | vk::AccessFlagBits2::eTransferRead,\n"
+                 "            };\n"
+                 "            cmdbuf.pipelineBarrier2(vk::DependencyInfo{.memoryBarrierCount = 1,\n"
+                 "                                                       .pMemoryBarriers = light_barrier ? &light : &mb});\n"
+                 "        }\n"
+                 "    });\n"
+                 "}\n")
+SCHED_FILE = 'gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp'
+
+
+# dmc4-android-pinmtk: on a MediaTek phone (Dimensity 7300, MT6878: cpu0-3 A55 at 228, cpu4-7 A78 at 1024)
+# DMC4SE ran 21 FPS (1%L 10) at 360p; with GOW3_THOR_CPUS=4-7 it held the 30 FPS cap (1%L 27, user,
+# 2026-12-12): the game thread landed on the small cores. As Basara (bsr-android-pinmtk): on MediaTek the
+# game runs on the cores at least half as fast as the fastest. dmc4.env: DMC4_PIN=0 off, DMC4_PIN=1 on
+# any phone, GOW3_THOR_CPUS=4-7 a list of its own.
+PINMTK_OLD = '    export GOW3_AUDIO_LEVELS=${GOW3_AUDIO_LEVELS:-1} # dmc4-android-levels (the quiet movies)\n'
+PINMTK_NEW = PINMTK_OLD + r'''    case "$(getprop ro.soc.manufacturer 2>/dev/null)$(getprop ro.hardware 2>/dev/null)" in # dmc4-android-pinmtk
+        *[Mm]edia[Tt]ek*|*mt[0-9]*) dmc4_pin_default=1 ;;
+        *) dmc4_pin_default=0 ;;
+    esac
+    if [ -z "${GOW3_THOR_CPUS:-}" ] && [ "${DMC4_PIN:-$dmc4_pin_default}" = 1 ]; then
+        dmc4_speed() { cat "$1/cpu_capacity" 2>/dev/null || cat "$1/cpufreq/cpuinfo_max_freq" 2>/dev/null || echo 0; }
+        dmc4_max=0 dmc4_all=0
+        for dmc4_c in /sys/devices/system/cpu/cpu[0-9]*; do
+            dmc4_v=$(dmc4_speed "$dmc4_c"); dmc4_all=$((dmc4_all + 1))
+            [ "${dmc4_v:-0}" -gt "$dmc4_max" ] && dmc4_max=$dmc4_v
+        done
+        dmc4_list= dmc4_n=0
+        for dmc4_c in /sys/devices/system/cpu/cpu[0-9]*; do
+            dmc4_v=$(dmc4_speed "$dmc4_c")
+            if [ $((${dmc4_v:-0} * 2)) -ge "$dmc4_max" ]; then
+                dmc4_list=${dmc4_list:+$dmc4_list,}${dmc4_c##*cpu}; dmc4_n=$((dmc4_n + 1))
+            fi
+        done
+        if [ "$dmc4_max" -gt 0 ] && [ "$dmc4_n" -ge 4 ] && [ "$dmc4_n" -lt "$dmc4_all" ]; then
+            export GOW3_THOR_CPUS=$dmc4_list
+        fi
+    fi
+    echo "DMC4SE: fast cores ${GOW3_THOR_CPUS:-not pinned} (DMC4_PIN, GOW3_THOR_CPUS in dmc4.env)"
+'''
+
+
+# dmc4-android-fbmax: RenderState's width/height are u16, and PanVK (Mali) reports a 65536 maximum
+# framebuffer: the start value became 0, so every pass had a 0x0 size on Mali (log: "Skip shaders: 0x0
+# target filled", the Pad 2048x6144). Shadows OFF filled nothing and left the map dark: the whole scene in
+# shadow (user, Dimensity 7300, 2026-12-12). The start value stays within u16.
+FBMAX_OLD = ('    state.width = instance.GetMaxFramebufferWidth();\n'
+             '    state.height = instance.GetMaxFramebufferHeight();\n')
+FBMAX_NEW = ('    state.width = std::min<u32>(instance.GetMaxFramebufferWidth(), 16384); // dmc4-android-fbmax: u16\n'
+             '    state.height = std::min<u32>(instance.GetMaxFramebufferHeight(), 16384);\n')
+
+
+# dmc4-android-cutgain: the in-engine cutscenes (Mission 1's opening, 2026-12-12) play one ATRAC9 6-channel
+# (5.1) stream on a sampler voice; it reached the output at peak 0.015-0.15 against 0.3-0.5 in gameplay
+# (DMC4_NGS2_LOG=1: voice rms 0.005, buffer 0 rms 0.002). DMC4_CUT_GAIN (default 4) for ATRAC9 sampler voices
+# with 6 or more channels, as DMC4_PCM_GAIN for the movies.
+CUTGAIN_OLD = ('        pcm_gain = g;\n'
+               '    }\n'
+               '    for (int p = 0; p < NGS2_MAX_PORTS; ++p) {\n')
+CUTGAIN_NEW = ('        pcm_gain = g;\n'
+               '    } else if (rack_kind(v->rack->id) == 0 && v->format.channels >= 6) { /* dmc4-android-cutgain */\n'
+               '        static float g = -1.f;\n'
+               '        if (g < 0.f) {\n'
+               '            const char *e = getenv("DMC4_CUT_GAIN");\n'
+               '            g = e && *e ? (float)atof(e) : 4.f;\n'
+               '            printf("Runtime: Ngs2 5.1 ATRAC9 voices (the cutscenes) x%.2f (DMC4_CUT_GAIN)\\n", (double)g);\n'
+               '        }\n'
+               '        pcm_gain = g;\n'
+               '    }\n'
+               '    for (int p = 0; p < NGS2_MAX_PORTS; ++p) {\n')
+
+
 def read(path):
     raw = path.read_bytes()
     return raw.decode('utf-8'), b'\r\n' in raw
@@ -1586,6 +2750,17 @@ def replace_once(text, old, new, what):
         sys.exit(f'STOP: {what}: anchor found {norm.count(old)}x (expected 1). Run wa_android_patch.py first?')
     return norm.replace(old, new)
 
+
+# dmc4-android-mali: DMC4SE on Mali (PanVK): a memory barrier after every render pass
+# (GOW3_PASS_BARRIER, the Basara fix for blocks from earlier frames while the camera moves) and
+# the draw pipeline (GOW3_DRAW_PIPE, faster on Mali). dmc4.env: GOW3_PASS_BARRIER=0, GOW3_DRAW_PIPE_MALI=0. The
+# barrier's code is in vk_scheduler.cpp (bsr_android_patch.py, marker bsr-android-passbarrier).
+MALI_RB_OLD = ('    echo "DMC4SE: record thread $GOW3_VK_RECORD_THREAD, draw pipe $GOW3_DRAW_PIPE, Ngs2 $GOW3_NGS2, toggles $(cat "$data_root/gow3.toggles")"\n'
+               'fi\n')
+MALI_RB_NEW = ('    if [ -e /dev/mali0 ]; then # dmc4-android-mali\n'
+               '        export GOW3_PASS_BARRIER=${GOW3_PASS_BARRIER:-1} GOW3_DRAW_PIPE=${GOW3_DRAW_PIPE_MALI:-1}\n'
+               '        echo "DMC4SE: Mali: barrier after every render pass ($GOW3_PASS_BARRIER), draw pipe $GOW3_DRAW_PIPE"\n'
+               '    fi\n' + MALI_RB_OLD)
 
 def main():
     src = ROOT / 'src'
@@ -1704,6 +2879,306 @@ def main():
             text = norm.replace(old, new)
         write(path, text, crlf)
         print(f'{rel}: patched')
+
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-mali' in text:
+        print(f'{BIONIC} (Mali): already patched')
+    else:
+        write(path, replace_once(text, MALI_RB_OLD, MALI_RB_NEW, 'run-bionic.sh DMC4 Mali'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE on Mali: barrier after every render pass)')
+
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-recomp' in text:
+        print(f'{BIONIC} (recomp module): already patched')
+    else:
+        write(path, replace_once(text, DMC4_RECOMP_OLD, DMC4_RECOMP_NEW, 'run-bionic.sh DMC4 recomp'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: the personal APK recomp module)')
+
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-mem2' in text:
+        print(f'{BIONIC} (texture budget by RAM): already patched')
+    else:
+        write(path, replace_once(text, DMC4_MEM2_OLD, DMC4_MEM2_NEW, 'run-bionic.sh DMC4 budget by RAM'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE texture budget by RAM, as Basara)')
+
+    path = ROOT / GCKEEP_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-gckeep' in text:
+        print(f'{GCKEEP_FILE}: GPU-drawn images kept: already patched')
+    else:
+        write(path, replace_once(text, GCKEEP_OLD, GCKEEP_NEW, 'texture_cache.cpp gc keep'), crlf)
+        print(f'{GCKEEP_FILE}: patched (GOW3_GC_KEEP_GPU: GPU-drawn images not evicted)')
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-gckeep' in text:
+        print(f'{BIONIC} (keep GPU images): already patched')
+    else:
+        write(path, replace_once(text, GCKEEP_RB_OLD, GCKEEP_RB_NEW, 'run-bionic.sh DMC4 gc keep'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: GOW3_GC_KEEP_GPU=1)')
+
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-blitoff' in text:
+        print(f'{BIONIC} (Basara copy fix off for DMC4): already patched')
+    else:
+        found = BLITOFF_RE.findall(text)
+        if len(found) != 1:
+            sys.exit(f'STOP: {BIONIC}: GOW3_GC_KEEP_GPU line found {len(found)}x')
+        write(path, BLITOFF_RE.sub(lambda m: BLITOFF_NEW, text), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: Basara copy fix off, keep GPU images off by default)')
+
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-shadows' in text:
+        print(f'{BIONIC} (Shadows switch): already patched')
+    else:
+        write(path, replace_once(text, SHADOWS_OLD, SHADOWS_NEW, 'run-bionic.sh DMC4 shadows'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: Shadows OFF leaves out the shadow-map casters)')
+
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if any(m in text for m in ('dmc4-android-shadows2', 'dmc4-android-shadows3', 'dmc4-android-shadowfill')):
+        print(f'{BIONIC} (Shadows OFF: scenery too): already patched (or replaced)')
+    else:
+        write(path, replace_once(text, SHADOWS2_OLD, SHADOWS2_NEW, 'run-bionic.sh DMC4 shadows2'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: Shadows OFF leaves out the scenery casters too)')
+
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if any(m in text for m in ('dmc4-android-shadows3', 'dmc4-android-shadowfill')):
+        print(f'{BIONIC} (Shadows OFF: characters only): already patched (or replaced)')
+    else:
+        if len(SHADOWS3_RE.findall(text)) != 1:
+            sys.exit(f'STOP: {BIONIC}: DMC4 shadow shader list not found once')
+        write(path, SHADOWS3_RE.sub(lambda m: SHADOWS3_NEW, text), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: Shadows OFF leaves out the characters\' shadows only)')
+
+    path = ROOT / FILL_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-shadowfill' in text:
+        print(f'{FILL_FILE}: skipped draws fill their target: already patched')
+    else:
+        write(path, replace_once(text, FILL_OLD, FILL_NEW, 'vk_rasterizer.cpp shadow fill'), crlf)
+        print(f'{FILL_FILE}: patched (GOW3_SKIP_FILL_SHADERS: skipped draws fill their target once a frame)')
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-shadowfill' in text:
+        print(f'{BIONIC} (Shadows OFF: map filled): already patched')
+    else:
+        if len(FILLRB_RE.findall(text)) != 1:
+            sys.exit(f'STOP: {BIONIC}: DMC4 shadows3 line not found once')
+        write(path, FILLRB_RE.sub(lambda m: FILLRB_NEW, text), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: Shadows OFF leaves out every caster and fills the map)')
+
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-easy' in text:
+        print(f'{BIONIC} (DMC4 sync shaders, 2560 MiB): already patched')
+    else:
+        text = replace_once(text, EASY_OLD, EASY_NEW, 'run-bionic.sh DMC4 2560 MiB')
+        write(path, replace_once(text, EASY2_OLD, EASY2_NEW, 'run-bionic.sh DMC4 sync shaders'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: shaders before their draws, 2560 MiB on 7-10 GB phones)')
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-barrier' in text:
+        print(f'{BIONIC} (DMC4 barrier after every render pass): already patched')
+    else:
+        write(path, replace_once(text, BARRIER_OLD, BARRIER_NEW, 'run-bionic.sh DMC4 barrier'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: memory barrier after every render pass on every GPU)')
+    path = ROOT / AVPLAYER_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-movieuv' in text:
+        print(f'{AVPLAYER_FILE} (movie clock): already patched')
+    else:
+        text = replace_once(text, MOVIEUV_AV_OLD, MOVIEUV_AV_NEW, 'avplayer_source.cpp movie clock')
+        write(path, replace_once(text, MOVIEUV_AV2_OLD, MOVIEUV_AV2_NEW, 'avplayer_source.cpp movie clock 2'), crlf)
+        print(f'{AVPLAYER_FILE}: patched (when movie frames are scaled)')
+    path = ROOT / FILL_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-movieuv' in text:
+        print(f'{FILL_FILE} (movie coordinates): already patched')
+    else:
+        text = replace_once(text, MOVIEUV_RAST_OLD, MOVIEUV_RAST_NEW, 'vk_rasterizer.cpp movie coordinates')
+        write(path, replace_once(text, MOVIEUV_CALL_OLD, MOVIEUV_CALL_NEW, 'vk_rasterizer.cpp movie call'), crlf)
+        print(f'{FILL_FILE}: patched (DMC4SE: movie draws sample their whole frame)')
+    path = ROOT / FILL_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-movieuv2' in text:
+        print(f'{FILL_FILE} (movie constants): already patched')
+    else:
+        if len(MOVIEUV2_RE.findall(text)) != 1:
+            sys.exit(f'STOP: {FILL_FILE}: DMC4 movie coordinates function not found once')
+        write(path, MOVIEUV2_RE.sub(lambda m: MOVIEUV2_NEW, text), crlf)
+        print(f'{FILL_FILE}: patched (DMC4SE: movie constants set for the back buffer)')
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-moviegain2' in text:
+        print(f'{BIONIC} (DMC4 movie sound gain 4): already patched')
+    else:
+        write(path, replace_once(text, MOVIEGAIN2_OLD, MOVIEGAIN2_NEW, 'run-bionic.sh DMC4 movie gain'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: movie sound gain 4)')
+    path = ROOT / TRANSLATE_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-movielit' in text:
+        print(f'{TRANSLATE_FILE} (movie literals): already patched')
+    else:
+        text = replace_once(text, LIT_HELPER_OLD, LIT_HELPER_NEW, 'translate.cpp movie literal helper')
+        n = text.count(LIT_USE_OLD)
+        if n < 3:
+            sys.exit(f'STOP: {TRANSLATE_FILE}: literal operands found {n}x (expected 4)')
+        write(path, text.replace(LIT_USE_OLD, LIT_USE_NEW), crlf)
+        print(f'{TRANSLATE_FILE}: patched (DMC4SE: movie literals for the back buffer, {n} places)')
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-cacheres' in text:
+        print(f'{BIONIC} (DMC4 shader cache by resolution): already patched')
+    else:
+        text = replace_once(text, CACHERES_OLD, CACHERES_NEW, 'run-bionic.sh DMC4 cache by resolution')
+        write(path, replace_once(text, LVLRB_OLD, LVLRB_NEW, 'run-bionic.sh DMC4 audio levels'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: shader cache cleared on resolution change, audio levels)')
+    path = ROOT / AUDIO_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-levels' in text:
+        print(f'{AUDIO_FILE} (levels): already patched')
+    else:
+        text = replace_once(text, LVL1_OLD, LVL1_NEW, 'runtime_audio.c levels 1')
+        text = replace_once(text, LVL2_OLD, LVL2_NEW, 'runtime_audio.c levels 2')
+        write(path, replace_once(text, LVL3_OLD, LVL3_NEW, 'runtime_audio.c levels 3'), crlf)
+        print(f'{AUDIO_FILE}: patched (GOW3_AUDIO_LEVELS: port peaks and volumes)')
+    path = ROOT / NGS2_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-pcmgain' in text:
+        print(f'{NGS2_FILE} (PCM voice gain): already patched')
+    else:
+        text = replace_once(text, PCM_OLD, PCM_NEW, 'runtime_ngs2.c PCM gain')
+        write(path, replace_once(text, PCM2_OLD, PCM2_NEW, 'runtime_ngs2.c PCM gain 2'), crlf)
+        print(f'{NGS2_FILE}: patched (DMC4SE: movies\' sound x DMC4_PCM_GAIN)')
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-pcmgain' in text:
+        print(f'{BIONIC} (DMC4 port 1 gain 2): already patched')
+    else:
+        write(path, replace_once(text, MOVIEGAIN3_OLD, MOVIEGAIN3_NEW, 'run-bionic.sh DMC4 port 1 gain'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: port 1 gain back to 2)')
+    path = ROOT / FILL_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-moviesprite' in text:
+        print(f'{FILL_FILE} (movie sprite): already patched')
+    else:
+        text = replace_once(text, UVOFF_OLD, UVOFF_NEW, 'vk_rasterizer.cpp movie constants off')
+        text = replace_once(text, SPRITE_HELPER_OLD, SPRITE_HELPER_NEW, 'vk_rasterizer.cpp movie sprite')
+        n = text.count(SPRITE_USE_OLD)
+        if n != 2:
+            sys.exit(f'STOP: {FILL_FILE}: 2D projection line found {n}x (expected 2)')
+        write(path, text.replace(SPRITE_USE_OLD, SPRITE_USE_NEW), crlf)
+        print(f'{FILL_FILE}: patched (DMC4SE: the movie sprite scaled into the back buffer)')
+    path = ROOT / TRANSLATE_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-moviesprite' in text:
+        print(f'{TRANSLATE_FILE} (movie literals off): already patched')
+    else:
+        write(path, replace_once(text, LITOFF_OLD, LITOFF_NEW, 'translate.cpp movie literals off'), crlf)
+        print(f'{TRANSLATE_FILE}: patched (movie literals off by default)')
+    path = ROOT / FILL_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-spriteuv' in text:
+        print(f'{FILL_FILE} (movie sprite coordinates): already patched')
+    else:
+        n = text.count(SPRITEUV_SCALE_OLD)
+        if n != 2:
+            sys.exit(f'STOP: {FILL_FILE}: movie sprite scale found {n}x (expected 2)')
+        text = text.replace(SPRITEUV_SCALE_OLD, SPRITEUV_SCALE_NEW)
+        text = replace_once(text, SPRITEUV_FN_OLD, SPRITEUV_FN_NEW, 'vk_rasterizer.cpp movie sprite coordinates')
+        write(path, replace_once(text, SPRITEUV_CALL_OLD, SPRITEUV_CALL_NEW, 'vk_rasterizer.cpp movie sprite call'), crlf)
+        print(f'{FILL_FILE}: patched (DMC4SE: the movie sprite samples its whole target)')
+    path = ROOT / TEXCACHE_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-imagewatch' in text:
+        print(f'{TEXCACHE_FILE} (image watch): already patched')
+    else:
+        text = replace_once(text, WATCH_NEW_OLD, WATCH_NEW_NEW, 'texture_cache.cpp image watch 1')
+        write(path, replace_once(text, WATCH_LOG_OLD, WATCH_LOG_NEW, 'texture_cache.cpp image watch 2'), crlf)
+        print(f'{TEXCACHE_FILE}: patched (GOW3_IMAGE_WATCH: image lookups logged)')
+    path = ROOT / FILL_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-uvmul' in text:
+        print(f'{FILL_FILE} (movie sprite coordinates x1920/W): already patched')
+    else:
+        text = replace_once(text, UVMUL_FN_OLD, UVMUL_FN_NEW, 'vk_rasterizer.cpp movie sprite uv mul')
+        write(path, replace_once(text, UVMUL_CALL_OLD, UVMUL_CALL_NEW, 'vk_rasterizer.cpp movie sprite uv mul call'), crlf)
+        print(f'{FILL_FILE}: patched (DMC4SE: movie sprite coordinates x1920/W)')
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-moviefix' in text:
+        print(f'{BIONIC} (DMC4 movie target below 540p): already patched')
+    else:
+        write(path, replace_once(text, MOVIEFIX_OLD, MOVIEFIX_NEW, 'run-bionic.sh DMC4 moviefix'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: 480p/360p movie frames 1920x1080)')
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-moviefix2' in text:
+        print(f'{BIONIC} (DMC4 480p/360p sprite factor): already patched')
+    else:
+        write(path, replace_once(text, MOVIEFIX2_OLD, MOVIEFIX2_NEW, 'run-bionic.sh DMC4 moviefix2'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: 480p/360p sprite coordinates x1920/W)')
+    path = ROOT / AVPLAYER_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-movieclock' in text:
+        print(f'{AVPLAYER_FILE} (movie clock every frame): already patched')
+    else:
+        write(path, replace_once(text, MOVIECLOCK_OLD, MOVIECLOCK_NEW, 'avplayer_source.cpp movie clock every frame'), crlf)
+        print(f'{AVPLAYER_FILE}: patched (movie clock on every frame)')
+    path = ROOT / PROBE_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-cheats' in text:
+        print(f'{PROBE_FILE} (DMC4 cheats): already patched')
+    else:
+        text = replace_once(text, DMC4CHEATS_FN_OLD, DMC4CHEATS_FN_NEW, 'probe.c DMC4 cheats')
+        write(path, replace_once(text, DMC4CHEATS_CALL_OLD, DMC4CHEATS_CALL_NEW, 'probe.c DMC4 cheats call'), crlf)
+        print(f'{PROBE_FILE}: patched (DMC4SE cheats)')
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-cheats' in text:
+        print(f'{BIONIC} (DMC4 cheats): already patched')
+    else:
+        write(path, replace_once(text, DMC4CHEATSRB_OLD, DMC4CHEATSRB_NEW, 'run-bionic.sh DMC4 cheats'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE cheats on by dmc.ini dmc4_cheats)')
+    path = ROOT / SCHED_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-lightbarrier' in text:
+        print(f'{SCHED_FILE} (light pass barrier): already patched')
+    else:
+        text = replace_once(text, LIGHTBAR_OLD1, LIGHTBAR_NEW1, 'vk_scheduler.cpp light barrier 1')
+        write(path, replace_once(text, LIGHTBAR_OLD2, LIGHTBAR_NEW2, 'vk_scheduler.cpp light barrier 2'), crlf)
+        print(f'{SCHED_FILE}: patched (GOW3_PASS_BARRIER=2: a lighter pass barrier)')
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-pinmtk' in text:
+        print(f'{BIONIC} (DMC4 fast cores on MediaTek): already patched')
+    else:
+        write(path, replace_once(text, PINMTK_OLD, PINMTK_NEW, 'run-bionic.sh DMC4 fast cores'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE on the fast cores on MediaTek)')
+    path = ROOT / FILL_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-fbmax' in text:
+        print(f'{FILL_FILE} (render size on Mali): already patched')
+    else:
+        write(path, replace_once(text, FBMAX_OLD, FBMAX_NEW, 'vk_rasterizer.cpp max framebuffer'), crlf)
+        print(f'{FILL_FILE}: patched (render size within u16: Mali passes were 0x0)')
+    path = ROOT / NGS2_FILE
+    text, crlf = read(path)
+    if 'dmc4-android-cutgain' in text:
+        print(f'{NGS2_FILE} (cutscene 5.1 gain): already patched')
+    else:
+        write(path, replace_once(text, CUTGAIN_OLD, CUTGAIN_NEW, 'runtime_ngs2.c cutscene gain'), crlf)
+        print(f'{NGS2_FILE}: patched (DMC4_CUT_GAIN: the in-engine cutscenes louder)')
+    sched = ROOT / 'gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp'
+    if 'bsr-android-passbarrier' not in sched.read_text(encoding='utf-8', errors='replace'):
+        print('WARNING: vk_scheduler.cpp has no GOW3_PASS_BARRIER yet: build Basara once '
+              '(bash bsr_android_apk.sh) so the Mali barrier is in the runtime')
 
 
 if __name__ == '__main__':
