@@ -3343,7 +3343,7 @@ B4SPERF_NEW = B4SPERF_OLD + r"""if [ "${GOW3_GAME_TITLE:-}" = CUSA01159 ]; then 
         bsr_list= bsr_n=0
         for bsr_c in /sys/devices/system/cpu/cpu[0-9]*; do
             bsr_v=$(bsr_cpu_speed "$bsr_c")
-            if [ $((${bsr_v:-0} * 2)) -ge "$bsr_max" ]; then
+            if [ $((${bsr_v:-0} * 100)) -ge $((bsr_max * 85)) ]; then # bsr-android-fastcores85
                 bsr_list=${bsr_list:+$bsr_list,}${bsr_c##*cpu}; bsr_n=$((bsr_n + 1))
             fi
         done
@@ -4321,6 +4321,32 @@ CH2_PAIRS = [
 ]
 
 
+# bsr-android-cheatwrite: the flags share their page with the cheat caves; once FEX has translated a cave it keeps
+# that page read-only (self-modifying code tracking), and the watcher thread's write stopped the game: "Host fault
+# in bsr_cheat_apply, address 0x80153df01" (1 Hit Kill turned on in game, 2026-12-12). The page is made writable
+# again before each change (the caves' bytes do not change, so FEX's translations stay valid).
+CHW_OLD = ('    volatile unsigned char *f = (volatile unsigned char *)(image + BSR_CHEAT_FLAGS);\n'
+           '    for (int k = 0; k < 6; ++k) {\n'
+           '        if (v[k] == last[k]) continue;\n')
+CHW_NEW = ('    volatile unsigned char *f = (volatile unsigned char *)(image + BSR_CHEAT_FLAGS);\n'
+           '    for (int k = 0; k < 6; ++k) {\n'
+           '        if (v[k] == last[k]) continue;\n'
+           '#ifndef _WIN32\n'
+           '        { /* bsr-android-cheatwrite: FEX may have made the flags\' page read-only */\n'
+           '            const uintptr_t pg = (uintptr_t)(image + BSR_CHEAT_FLAGS) & ~(uintptr_t)4095;\n'
+           '            mprotect((void *)pg, 4096, PROT_READ | PROT_WRITE);\n'
+           '        }\n'
+           '#endif\n')
+
+# bsr-android-malisxcopy: the malisx driver (a Mali stock-driver build) refuses the app's AHardwareBuffers
+# ("vkGetAndroidHardwareBufferPropertiesANDROID failed: ErrorInvalidExternalHandle"): with it the frames are copied
+# into them by the CPU (bsr-android-cpucopy). GOW3_AHB_CPU_COPY=0 in the game's .env: off.
+MXC_OLD = "[ -n \"${GOW3_VULKAN_DRIVER:-}\" ] || echo 'GPU driver: system (stock)'\n"
+MXC_NEW = MXC_OLD + ('case "${gpu_driver:-}" in # bsr-android-malisxcopy\n'
+                     '    *[Mm]alisx*) export GOW3_AHB_CPU_COPY=${GOW3_AHB_CPU_COPY:-1}\n'
+                     '        echo "Present: malisx: frames copied by the CPU (GOW3_AHB_CPU_COPY=$GOW3_AHB_CPU_COPY)" ;;\n'
+                     'esac\n')
+
 def main():
     src = ROOT / 'src'
     if not (src / 'runtime_sds.c').exists():
@@ -4993,6 +5019,39 @@ def main():
         write(path, replace_once(text, PINMTK_OLD, PINMTK_NEW, 'run-bionic.sh MediaTek pinning'), crlf)
         print('tools/android/device/run-bionic.sh: patched (BSR_PIN on by default on MediaTek)')
 
+    # bsr-android-fastcores85: "fast cores" were those at least half as fast as the fastest, so a 4+3+1 phone with
+    # its slow cluster at 68 % (Xiaomi 2511FPC34G, MT6899: cpus 0-3 capacity 698, 4-6 947, 7 1024) counted all 8 as
+    # fast and was never pinned; Basara's threads ran on the 2.2 GHz cores and battles stuttered with the CPU and the
+    # GPU half idle. GOW3_THOR_CPUS=4,5,6,7 fixed it on the phone. Now within 85 % of the fastest, as B4S-Android
+    # (PotatoRecomp/DeZer04, GPL-2.0-or-later) classifies them, for Basara, DMC4 SE and Seven Deadly Sins alike.
+    path = ROOT / 'tools' / 'android' / 'device' / 'run-bionic.sh'
+    text, crlf = read(path)
+    changed = 0
+    for pre in ('bsr', 'dmc4', 'sds'):
+        old = 'if [ $((${%s_v:-0} * 2)) -ge "$%s_max" ]; then' % (pre, pre)
+        new = 'if [ $((${%s_v:-0} * 100)) -ge $((%s_max * 85)) ]; then # bsr-android-fastcores85' % (pre, pre)
+        changed += text.count(old)
+        text = text.replace(old, new)
+    if changed:
+        write(path, text, crlf)
+        print(f'tools/android/device/run-bionic.sh: patched (fast cores within 85 % of the fastest, {changed} games)')
+    else:
+        print('tools/android/device/run-bionic.sh (fast cores within 85 %): already patched')
+
+    # bsr-android-mem3: the texture budget by RAM as DMC4 SE's (dmc4-android-mem4): 4096 MiB only above 12 GB ("12 GB"
+    # phones show 11 GB to Linux and HyperOS closed DMC4 there with 4096), 2560 MiB on 7-12 GB, 1024 below.
+    path = ROOT / 'tools' / 'android' / 'device' / 'run-bionic.sh'
+    text, crlf = read(path)
+    if 'bsr-android-mem3' in text:
+        print('tools/android/device/run-bionic.sh (Basara 2560 MiB on 7-12 GB phones): already patched')
+    else:
+        old = ('        if [ "${bsr_ram_kb:-0}" -gt 10485760 ]; then GOW3_GC_BUDGET_MB=4096 # bsr-android-mem2\n'
+               '        elif [ "${bsr_ram_kb:-0}" -gt 7340032 ]; then GOW3_GC_BUDGET_MB=2048\n')
+        new = ('        if [ "${bsr_ram_kb:-0}" -gt 12582912 ]; then GOW3_GC_BUDGET_MB=4096 # bsr-android-mem2 bsr-android-mem3\n'
+               '        elif [ "${bsr_ram_kb:-0}" -gt 7340032 ]; then GOW3_GC_BUDGET_MB=2560\n')
+        write(path, replace_once(text, old, new, 'run-bionic.sh Basara 7-12 GB'), crlf)
+        print('tools/android/device/run-bionic.sh: patched (Basara: 2560 MiB texture budget on 7-12 GB phones, 4096 above)')
+
     path = ROOT / 'src' / 'probe.c'
     text, crlf = read(path)
     if 'bsr-android-cheats2' in text:
@@ -5002,6 +5061,22 @@ def main():
             text = replace_once(text, a, b, 'probe.c God Mode / Max Gold')
         write(path, text, crlf)
         print('src/probe.c: patched (cheats: God Mode, Max Gold)')
+
+    path = ROOT / 'src' / 'probe.c'
+    text, crlf = read(path)
+    if 'bsr-android-cheatwrite' in text:
+        print('src/probe.c (cheat flags write): already patched')
+    else:
+        write(path, replace_once(text, CHW_OLD, CHW_NEW, 'probe.c cheat flags write'), crlf)
+        print('src/probe.c: patched (cheat flags: page writable before each change)')
+
+    path = ROOT / 'tools/android/device/run-bionic.sh'
+    text, crlf = read(path)
+    if 'bsr-android-malisxcopy' in text:
+        print('tools/android/device/run-bionic.sh (malisx CPU copy): already patched')
+    else:
+        write(path, replace_once(text, MXC_OLD, MXC_NEW, 'run-bionic.sh malisx CPU copy'), crlf)
+        print('tools/android/device/run-bionic.sh: patched (malisx: frames copied by the CPU)')
 
 
 if __name__ == '__main__':

@@ -1808,6 +1808,18 @@ FILLRB_NEW = ('}3e8e75d8,7b7e165a,68562cc4,5764a1e2 # dmc4-android-shadowfill: a
 #     DMC4_ASYNC=1 in dmc4.env goes back to async (launch_env's value is not used for DMC4);
 #   - 2560 MiB of textures on 7-10 GB phones (was 2048): at 2048 the lighting textures were evicted in
 #     cutscenes (one frame with the scene black but the unlit objects drawn).
+# dmc4-android-mem3 / mem4: phones up to 12 GB ("12 GB" phones show 11 GB to Linux) got the 16 GB phones' 4096 MiB
+# budget, and HyperOS (Xiaomi 2511FPC34G, MT6899, 11.3 GB, PanVK) closed DMC4SE without a word after 1-2.5 minutes
+# of play, twice with each driver. 7-12 GB now share the 8 GB phones' 2560 MiB; 4096 MiB only above 12 GB.
+# (mem3, briefly: 3072 MiB for 10-14 GB.) GOW3_GC_BUDGET_MB in dmc4.env still wins.
+MEM3_OLD = r'''        if [ "${dmc4_ram_kb:-0}" -gt 10485760 ]; then GOW3_GC_BUDGET_MB=4096
+'''
+MEM3_NEW = r'''        if [ "${dmc4_ram_kb:-0}" -gt 14680064 ]; then GOW3_GC_BUDGET_MB=4096 # dmc4-android-mem3
+        elif [ "${dmc4_ram_kb:-0}" -gt 10485760 ]; then GOW3_GC_BUDGET_MB=3072
+'''
+MEM4_NEW = r'''        if [ "${dmc4_ram_kb:-0}" -gt 12582912 ]; then GOW3_GC_BUDGET_MB=4096 # dmc4-android-mem4: 7-12 GB 2560
+'''
+
 EASY_OLD = r'''        elif [ "${dmc4_ram_kb:-0}" -gt 7340032 ]; then GOW3_GC_BUDGET_MB=2048
 '''
 EASY_NEW = r'''        elif [ "${dmc4_ram_kb:-0}" -gt 7340032 ]; then GOW3_GC_BUDGET_MB=2560 # dmc4-android-easy (was 2048)
@@ -2674,7 +2686,7 @@ SCHED_FILE = 'gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp'
 # dmc4-android-pinmtk: on a MediaTek phone (Dimensity 7300, MT6878: cpu0-3 A55 at 228, cpu4-7 A78 at 1024)
 # DMC4SE ran 21 FPS (1%L 10) at 360p; with GOW3_THOR_CPUS=4-7 it held the 30 FPS cap (1%L 27, user,
 # 2026-12-12): the game thread landed on the small cores. As Basara (bsr-android-pinmtk): on MediaTek the
-# game runs on the cores at least half as fast as the fastest. dmc4.env: DMC4_PIN=0 off, DMC4_PIN=1 on
+# game runs on the cores within 85 % of the fastest (bsr-android-fastcores85, as B4S-Android). dmc4.env: DMC4_PIN=0 off, DMC4_PIN=1 on
 # any phone, GOW3_THOR_CPUS=4-7 a list of its own.
 PINMTK_OLD = '    export GOW3_AUDIO_LEVELS=${GOW3_AUDIO_LEVELS:-1} # dmc4-android-levels (the quiet movies)\n'
 PINMTK_NEW = PINMTK_OLD + r'''    case "$(getprop ro.soc.manufacturer 2>/dev/null)$(getprop ro.hardware 2>/dev/null)" in # dmc4-android-pinmtk
@@ -2691,7 +2703,7 @@ PINMTK_NEW = PINMTK_OLD + r'''    case "$(getprop ro.soc.manufacturer 2>/dev/nul
         dmc4_list= dmc4_n=0
         for dmc4_c in /sys/devices/system/cpu/cpu[0-9]*; do
             dmc4_v=$(dmc4_speed "$dmc4_c")
-            if [ $((${dmc4_v:-0} * 2)) -ge "$dmc4_max" ]; then
+            if [ $((${dmc4_v:-0} * 100)) -ge $((dmc4_max * 85)) ]; then # bsr-android-fastcores85
                 dmc4_list=${dmc4_list:+$dmc4_list,}${dmc4_c##*cpu}; dmc4_n=$((dmc4_n + 1))
             fi
         done
@@ -2981,6 +2993,14 @@ def main():
         text = replace_once(text, EASY_OLD, EASY_NEW, 'run-bionic.sh DMC4 2560 MiB')
         write(path, replace_once(text, EASY2_OLD, EASY2_NEW, 'run-bionic.sh DMC4 sync shaders'), crlf)
         print(f'{BIONIC}: patched (DMC4SE: shaders before their draws, 2560 MiB on 7-10 GB phones)')
+    path = ROOT / BIONIC
+    text, crlf = read(path)
+    if 'dmc4-android-mem4' in text:
+        print(f'{BIONIC} (DMC4 2560 MiB on 7-12 GB phones): already patched')
+    else:
+        old = MEM3_NEW if 'dmc4-android-mem3' in text else MEM3_OLD  # mem3 in the in-place tree, or before it
+        write(path, replace_once(text, old, MEM4_NEW, 'run-bionic.sh DMC4 7-12 GB'), crlf)
+        print(f'{BIONIC}: patched (DMC4SE: 2560 MiB texture budget on 7-12 GB phones, 4096 above)')
     path = ROOT / BIONIC
     text, crlf = read(path)
     if 'dmc4-android-barrier' in text:
